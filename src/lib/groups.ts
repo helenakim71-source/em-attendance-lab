@@ -4,6 +4,18 @@ export const GROUP_ORDER = ["A", "B", "C", "D", "E", "G", "H", "N", "TEACHER"] a
 /** 리포트 '학년별 정리 / 담임별 정리'에 포함하는 반 (정규 A~E + 방문 G) */
 export const ACADEMIC_GROUP_IDS = ["A", "B", "C", "D", "E", "G"] as const;
 
+/** 정규반 (A~E) — 방문 G·신규 N 반에서 이 반으로 이동하면 '정규 학생 전환(방문 유형 비우기)' 선택 */
+export const REGULAR_GROUP_IDS = ["A", "B", "C", "D", "E"] as const;
+
+export function isRegularGroup(id: string | null | undefined): boolean {
+  return Boolean(id) && (REGULAR_GROUP_IDS as readonly string[]).includes(id as string);
+}
+
+/** 방문·신규 반 — Add 모달에서 방문 유형 3버튼을 노출 */
+export function isVisitorGroup(id: string | null | undefined): boolean {
+  return id === "G" || id === "N";
+}
+
 export function groupOrderIndex(id: string): number {
   const index = (GROUP_ORDER as readonly string[]).indexOf(id);
   return index === -1 ? 90 : index;

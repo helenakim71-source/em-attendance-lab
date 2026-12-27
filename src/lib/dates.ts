@@ -57,6 +57,14 @@ export function getKstYear(date = new Date()): number {
   return new Date(date.getTime() + KST_OFFSET_MS).getUTCFullYear();
 }
 
+/** "YYYY-MM-DD" 에 N일 더한 날짜 (예: addDays("2026-12-27", 14) → "2027-01-10") */
+export function addDays(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  d.setUTCDate(d.getUTCDate() + days);
+  return toDateStr(d);
+}
+
 /** "2026-10-18" → "10/18" (다른 해면 "2025.10.18") */
 export function formatMonthDay(dateStr: string, currentYear = getKstYear()): string {
   const [y, m, d] = dateStr.split("-");

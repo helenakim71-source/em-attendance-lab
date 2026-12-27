@@ -1,8 +1,9 @@
-import type { TalentLog } from "./types";
+import type { TalentLog, VisitType } from "./types";
 import type { AttendanceDay } from "./attendance";
 import { averageRate } from "./attendance";
 import { gradeNumber, isElementaryGrade, koreanGradeLabel, normalizeGrade } from "./grades";
 import { ACADEMIC_GROUP_IDS, groupOrderIndex, groupShortLabel } from "./groups";
+import { isExcludedFromAverage } from "./visitors";
 
 /** /report 4개 탭과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
 export interface ReportStudentRow {
@@ -22,6 +23,10 @@ export interface ReportStudentRow {
   /** "2학년" / "Kinder" / "10학년 이상" / "" */
   gradeLabel: string;
   firstVisitDate: string | null;
+  /** 방문 유형 (one_time · short_term · pending · null=정규) */
+  visitType: VisitType | null;
+  visitEndDate: string | null;
+  note: string | null;
   presentCount: number;
   absentCount: number;
   noRecordCount: number;
@@ -111,12 +116,21 @@ export interface ReportData {
   weeks: string[];
 }
 
-/** 학년별·담임별 정리 대상: A~E 정규반 + G 방문반의 1~6학년만 */
+/**
+ * 학년별·담임별 정리 대상: A~E 정규반 + G 방문반의 1~6학년만.
+ * 단, 1회 체험(one_time)·단기 방문(short_term) 학생은 정규 명단·평균 계산에서 자동 제외.
+ */
 export function isIncludedInAcademicReport(row: ReportStudentRow): boolean {
   return (
     (ACADEMIC_GROUP_IDS as readonly string[]).includes(row.groupId) &&
-    isElementaryGrade(row.gradeRaw)
+    isElementaryGrade(row.gradeRaw) &&
+    !isExcludedFromAverage(row.visitType)
   );
+}
+
+/** 출석률 평균 계산에서 단기·1회 방문을 뺀 목록 (등록 대기·정규는 포함) */
+export function filterForAverage(rows: ReportStudentRow[]): ReportStudentRow[] {
+  return rows.filter((r) => !isExcludedFromAverage(r.visitType));
 }
 
 function compareName(a: ReportStudentRow, b: ReportStudentRow): number {

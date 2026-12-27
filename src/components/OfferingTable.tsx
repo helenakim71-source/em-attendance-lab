@@ -7,7 +7,8 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import { saveOffering } from "@/app/actions";
-import { formatCurrency } from "@/lib/dates";
+import { formatCurrency, getKstToday } from "@/lib/dates";
+import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
 
 function AttendanceStatSection({
   yearlyStats,
@@ -18,6 +19,7 @@ function AttendanceStatSection({
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [openStudents, setOpenStudents] = useState<Record<string, boolean>>({});
+  const today = getKstToday();
 
   function toggleGroup(groupId: string) {
     setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
@@ -55,14 +57,16 @@ function AttendanceStatSection({
           {currentYear} Attendance Stats
         </p>
         <p className="text-xs text-stone-400">
-          출석률 높은 순 · 첫 방문일 이후 주수 기준 · 그룹/이름을 눌러 펼치기
+          출석률 높은 순 · 첫 방문일 이후 주수 기준 · 단기·1회 방문은 그룹 평균에서 제외 · 그룹/이름을 눌러 펼치기
         </p>
       </div>
 
       <div className="divide-y divide-stone-100">
         {yearlyStats.map((group) => {
           const isOpen = openGroups[group.groupId] ?? false;
-          const ratedStudents = group.students.filter((s) => s.percentage !== null);
+          const ratedStudents = group.students.filter(
+            (s) => s.percentage !== null && !isExcludedFromAverage(s.visitType)
+          );
           const groupAvg =
             ratedStudents.length > 0
               ? Math.round(
@@ -112,6 +116,7 @@ function AttendanceStatSection({
                         const isStudentOpen = openStudents[student.studentId] ?? false;
                         const absentCount = student.history.filter((h) => h.status === "absent").length;
                         const noRecordCount = student.history.filter((h) => h.status === null).length;
+                        const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
 
                         return (
                           <li key={student.studentId}>
@@ -124,11 +129,20 @@ function AttendanceStatSection({
                                 {index + 1}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="mb-1 flex items-center justify-between">
-                                  <span className="text-sm font-medium text-stone-700">
-                                    {student.name}
+                                <div className="mb-1 flex items-center justify-between gap-2">
+                                  <span className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate text-sm font-medium text-stone-700">
+                                      {student.name}
+                                    </span>
+                                    {visitBadge && (
+                                      <span
+                                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${visitBadge.className}`}
+                                      >
+                                        {visitBadge.label}
+                                      </span>
+                                    )}
                                   </span>
-                                  <span className={`text-xs font-bold ${getColor(student.percentage)}`}>
+                                  <span className={`shrink-0 text-xs font-bold ${getColor(student.percentage)}`}>
                                     {student.presentCount}/{student.eligibleWeeks}
                                     <span className="ml-1">
                                       ({student.percentage === null ? "-" : `${student.percentage}%`})
@@ -141,6 +155,11 @@ function AttendanceStatSection({
                                     style={{ width: `${student.percentage ?? 0}%` }}
                                   />
                                 </div>
+                                {student.note && (
+                                  <p className="mt-1 truncate text-[11px] text-stone-500" title={student.note}>
+                                    {student.note}
+                                  </p>
+                                )}
                               </div>
                               <svg
                                 className={`h-3.5 w-3.5 shrink-0 text-stone-300 transition-transform ${isStudentOpen ? "rotate-180" : ""}`}

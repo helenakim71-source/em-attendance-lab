@@ -1,6 +1,9 @@
 export type GroupId = "A" | "B" | "C" | "D" | "E" | "G" | "H" | "N" | "TEACHER";
 export type AttendanceStatus = "present" | "absent";
 
+/** 방문 학생 유형 (null = 기존 정규 학생) */
+export type VisitType = "one_time" | "short_term" | "pending";
+
 export interface Group {
   id: GroupId;
   name: string;
@@ -23,6 +26,12 @@ export interface Student {
   contactInfo: string | null;
   /** 첫 방문일(등록일). 출석률 분모 계산에 사용 (YYYY-MM-DD) */
   firstVisitDate: string | null;
+  /** 방문 유형: one_time(1회 체험) · short_term(단기 방문) · pending(등록 대기) · null(정규) */
+  visitType: VisitType | null;
+  /** 단기 방문 종료 예정일 (YYYY-MM-DD) */
+  visitEndDate: string | null;
+  /** 자유 메모 (예: "미국에서 2주 방문 · 이름 확인 필요") */
+  note: string | null;
 }
 
 export interface TalentLog {

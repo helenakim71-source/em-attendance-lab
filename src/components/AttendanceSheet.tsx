@@ -2,9 +2,16 @@
 
 import React, { useState, useTransition } from "react";
 import { saveAttendance, addStudent, removeStudent, updateStudent, reorderStudents, moveStudent } from "@/app/actions";
-import type { AttendanceStatus, Student, TalentLog } from "@/lib/types";
+import type { AttendanceStatus, Student, TalentLog, VisitType } from "@/lib/types";
 import { GRADE_OPTIONS, gradeLabel, normalizeGrade } from "@/lib/grades";
 import { formatStudentDisplayName } from "@/lib/display-name";
+import { addDays } from "@/lib/dates";
+import { isRegularGroup, isVisitorGroup } from "@/lib/groups";
+import {
+  DEFAULT_SHORT_TERM_DAYS,
+  VISIT_TYPE_OPTIONS,
+  getVisitBadge,
+} from "@/lib/visitors";
 import {
   computeStudentStat,
   rateTextColor,
@@ -30,6 +37,7 @@ const DEFAULT_STATUS: AttendanceStatus = "present";
 function StudentEditForm({
   student,
   groupId,
+  today,
   onCancel,
   onSaved,
   onMoved,
@@ -39,6 +47,7 @@ function StudentEditForm({
 }: {
   student: Student;
   groupId: string;
+  today: string;
   onCancel: () => void;
   onSaved: (updated: Student) => void;
   onMoved: (studentId: string) => void;
@@ -51,10 +60,49 @@ function StudentEditForm({
   const [dob, setDob] = useState(student.dob ?? "");
   const [contact, setContact] = useState(student.contactInfo ?? "");
   const [firstVisit, setFirstVisit] = useState(student.firstVisitDate ?? "");
+  const [visitType, setVisitType] = useState<VisitType | null>(student.visitType);
+  const [visitEnd, setVisitEnd] = useState(student.visitEndDate ?? "");
+  const [note, setNote] = useState(student.note ?? "");
+  const [convertToRegular, setConvertToRegular] = useState(true);
   const [targetGroup, setTargetGroup] = useState(groupId);
+
+  // 방문(G)·신규(N) 반이거나 이미 방문 유형이 있는 학생만 3버튼 노출
+  const showVisitType = isVisitorGroup(groupId) || student.visitType !== null;
+  const hasVisitInfo = student.visitType !== null || student.visitEndDate !== null;
+  const movingToRegular = targetGroup !== groupId && isRegularGroup(targetGroup);
+  const willClearVisitInfo = movingToRegular && hasVisitInfo && convertToRegular;
+
+  function selectVisitType(next: VisitType) {
+    // 선택한 버튼을 다시 누르면 해제 (정규 학생)
+    if (visitType === next) {
+      setVisitType(null);
+      setVisitEnd("");
+      return;
+    }
+    setVisitType(next);
+    if (next === "short_term") {
+      if (!visitEnd) setVisitEnd(addDays(firstVisit || today, DEFAULT_SHORT_TERM_DAYS));
+    } else {
+      setVisitEnd("");
+    }
+  }
+
+  function handleFirstVisitChange(value: string) {
+    const previousAuto =
+      visitEnd !== "" &&
+      firstVisit !== "" &&
+      visitEnd === addDays(firstVisit, DEFAULT_SHORT_TERM_DAYS);
+    setFirstVisit(value);
+    if (visitType === "short_term" && value && (visitEnd === "" || previousAuto)) {
+      setVisitEnd(addDays(value, DEFAULT_SHORT_TERM_DAYS));
+    }
+  }
 
   function handleSave() {
     if (!name.trim()) return;
+    const nextVisitType = visitType;
+    const nextVisitEnd = nextVisitType === "short_term" ? visitEnd || null : null;
+    const nextNote = note.trim() || null;
     startTransition(async () => {
       await updateStudent(
         student.id,
@@ -63,7 +111,10 @@ function StudentEditForm({
         grade.trim() || undefined,
         dob || undefined,
         contact.trim() || undefined,
-        firstVisit || null
+        firstVisit || null,
+        nextVisitType,
+        nextVisitEnd,
+        nextNote
       );
       onSaved({
         ...student,
@@ -72,6 +123,9 @@ function StudentEditForm({
         dob: dob || null,
         contactInfo: contact.trim() || null,
         firstVisitDate: firstVisit || null,
+        visitType: nextVisitType,
+        visitEndDate: nextVisitEnd,
+        note: nextNote,
       });
       onCancel();
     });
@@ -126,13 +180,79 @@ function StudentEditForm({
         <input
           type="date"
           value={firstVisit}
-          onChange={(e) => setFirstVisit(e.target.value)}
+          onChange={(e) => handleFirstVisitChange(e.target.value)}
           className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
         />
         <p className="mt-1 text-[11px] text-stone-400">
           첫 방문일 이후 주수만 출석률 계산에 넣어요. 반을 옮겨도 이 날짜는 그대로 남아요.
         </p>
       </div>
+
+      {showVisitType && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2">
+          <p className="mb-1.5 text-[11px] font-medium text-stone-600">방문 유형</p>
+          <div className="flex gap-1.5">
+            {VISIT_TYPE_OPTIONS.map((o) => {
+              const active = visitType === o.value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  onClick={() => selectVisitType(o.value)}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ring-1 transition-colors ${
+                    active
+                      ? "bg-amber-500 text-white ring-amber-500"
+                      : "bg-white text-stone-600 ring-stone-200 hover:bg-stone-50"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[11px] text-stone-400">
+            1회 체험·단기 방문은 평균 출석률에서 빠져요. 선택한 버튼을 다시 누르면 해제(정규 학생).
+          </p>
+          {visitType === "short_term" && (
+            <div className="mt-2">
+              <div className="mb-1 flex items-center justify-between">
+                <p className="text-[11px] font-medium text-stone-500">종료 예정일</p>
+                {visitEnd && (
+                  <button
+                    type="button"
+                    onClick={() => setVisitEnd("")}
+                    className="text-[11px] font-medium text-stone-400 underline hover:text-stone-600"
+                  >
+                    비우기
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                value={visitEnd}
+                onChange={(e) => setVisitEnd(e.target.value)}
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-stone-400">
+                기본값: 첫 방문일 + 14일. 종료일이 지나면 &apos;기간 종료&apos;로 표시돼요.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div>
+        <p className="mb-1 text-[11px] font-medium text-stone-500">메모 (선택)</p>
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="예: 미국에서 2주 방문 · 이름 확인 필요"
+          maxLength={120}
+          className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
+        />
+      </div>
+
       <input
         type="tel"
         value={contact}
@@ -160,9 +280,15 @@ function StudentEditForm({
               type="button"
               onClick={() => {
                 if (targetGroup === groupId) return;
-                if (!confirm(`${student.name}을(를) ${allGroups.find(g => g.id === targetGroup)?.name}으로 이동할까요?\n\n첫 방문일(first_visit_date)은 그대로 유지돼요.`)) return;
+                const targetName = allGroups.find((g) => g.id === targetGroup)?.name ?? targetGroup;
+                const keepMsg = willClearVisitInfo
+                  ? "방문 유형·종료 예정일은 비우고, 첫 방문일과 메모는 그대로 유지돼요."
+                  : "첫 방문일(first_visit_date)과 메모는 그대로 유지돼요.";
+                if (!confirm(`${student.name}을(를) ${targetName}으로 이동할까요?\n\n${keepMsg}`)) return;
                 startTransition(async () => {
-                  await moveStudent(student.id, groupId, targetGroup);
+                  await moveStudent(student.id, groupId, targetGroup, {
+                    clearVisitInfo: willClearVisitInfo,
+                  });
                   onMoved(student.id);
                 });
               }}
@@ -172,6 +298,19 @@ function StudentEditForm({
               이동
             </button>
           </div>
+          {movingToRegular && hasVisitInfo && (
+            <label className="mt-2 flex items-start gap-2 text-[11px] text-stone-600">
+              <input
+                type="checkbox"
+                checked={convertToRegular}
+                onChange={(e) => setConvertToRegular(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-amber-500"
+              />
+              <span>
+                정규 학생로 전환 <span className="text-stone-400">(방문 유형·종료일 비우기)</span>
+              </span>
+            </label>
+          )}
         </div>
       )}
 
@@ -240,6 +379,12 @@ export function AttendanceSheet({
   const [newDob, setNewDob] = useState("");
   const [newFirstVisit, setNewFirstVisit] = useState("");
   const [newContact, setNewContact] = useState("");
+  const [newVisitType, setNewVisitType] = useState<VisitType | null>(null);
+  const [newVisitEnd, setNewVisitEnd] = useState("");
+  const [newNote, setNewNote] = useState("");
+
+  // 방문(G) · 신규(N) 반에서 추가할 때만 방문 유형 3버튼 노출
+  const showAddVisitType = isVisitorGroup(groupId);
 
   const presentCount = Object.values(statuses).filter((s) => s === "present").length;
 
@@ -378,7 +523,35 @@ export function AttendanceSheet({
   function openAddForm() {
     // 방문(G) · 신규(N) 반에서 추가할 때는 첫 방문일 기본값을 오늘로
     setNewFirstVisit(groupId === "G" || groupId === "N" ? today : "");
+    setNewVisitType(null);
+    setNewVisitEnd("");
+    setNewNote("");
     setShowAddForm(true);
+  }
+
+  function selectNewVisitType(next: VisitType) {
+    if (newVisitType === next) {
+      setNewVisitType(null);
+      setNewVisitEnd("");
+      return;
+    }
+    setNewVisitType(next);
+    if (next === "short_term") {
+      if (!newVisitEnd) setNewVisitEnd(addDays(newFirstVisit || today, DEFAULT_SHORT_TERM_DAYS));
+    } else {
+      setNewVisitEnd("");
+    }
+  }
+
+  function handleNewFirstVisitChange(value: string) {
+    const previousAuto =
+      newVisitEnd !== "" &&
+      newFirstVisit !== "" &&
+      newVisitEnd === addDays(newFirstVisit, DEFAULT_SHORT_TERM_DAYS);
+    setNewFirstVisit(value);
+    if (newVisitType === "short_term" && value && (newVisitEnd === "" || previousAuto)) {
+      setNewVisitEnd(addDays(value, DEFAULT_SHORT_TERM_DAYS));
+    }
   }
 
   function handleAddStudent() {
@@ -390,7 +563,10 @@ export function AttendanceSheet({
         newGrade.trim() || undefined,
         newDob || undefined,
         newContact.trim() || undefined,
-        newFirstVisit || null
+        newFirstVisit || null,
+        showAddVisitType ? newVisitType : null,
+        showAddVisitType && newVisitType === "short_term" ? newVisitEnd || null : null,
+        newNote.trim() || null
       );
       if (result.ok && result.student) {
         setOrderedStudents((prev) => [...prev, result.student! as Student]);
@@ -401,6 +577,9 @@ export function AttendanceSheet({
       setNewDob("");
       setNewFirstVisit("");
       setNewContact("");
+      setNewVisitType(null);
+      setNewVisitEnd("");
+      setNewNote("");
       setShowAddForm(false);
     });
   }
@@ -468,6 +647,7 @@ export function AttendanceSheet({
                 <StudentEditForm
                   student={student}
                   groupId={groupId}
+                  today={today}
                   onCancel={() => setEditingId(null)}
                   onSaved={handleStudentUpdated}
                   onMoved={handleStudentMoved}
@@ -483,6 +663,7 @@ export function AttendanceSheet({
           const totalTalent = stat
             ? stat.presentCount + sumTalentLogs(logsFor(student.id))
             : 0;
+          const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
 
           return (
             <li
@@ -513,9 +694,23 @@ export function AttendanceSheet({
                 </span>
                 {/* 이름/학년/연락처 */}
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-stone-800">
-                    {formatStudentDisplayName(student.name)}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-medium text-stone-800">
+                      {formatStudentDisplayName(student.name)}
+                    </p>
+                    {visitBadge && (
+                      <span
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${visitBadge.className}`}
+                      >
+                        {visitBadge.label}
+                      </span>
+                    )}
+                  </div>
+                  {student.note && (
+                    <p className="truncate text-[11px] text-stone-500" title={student.note}>
+                      {student.note}
+                    </p>
+                  )}
                   {(student.grade || student.dob) && (
                     <p className="text-xs font-semibold text-stone-600">
                       {student.grade && gradeLabel(student.grade)}
@@ -655,7 +850,7 @@ export function AttendanceSheet({
               <input
                 type="date"
                 value={newFirstVisit}
-                onChange={(e) => setNewFirstVisit(e.target.value)}
+                onChange={(e) => handleNewFirstVisitChange(e.target.value)}
                 className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
               />
               <p className="mt-1 text-[11px] text-stone-400">
@@ -663,6 +858,69 @@ export function AttendanceSheet({
                   ? "방문·신규 반은 오늘 날짜가 자동으로 들어가요. 비워도 됩니다."
                   : "비워 두어도 돼요. 넣으면 그 날짜 이후 주수부터 출석률에 들어가요."}
               </p>
+            </div>
+            {showAddVisitType && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2">
+                <p className="mb-1.5 text-[11px] font-medium text-stone-600">방문 유형</p>
+                <div className="flex gap-1.5">
+                  {VISIT_TYPE_OPTIONS.map((o) => {
+                    const active = newVisitType === o.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        onClick={() => selectNewVisitType(o.value)}
+                        className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ring-1 transition-colors ${
+                          active
+                            ? "bg-amber-500 text-white ring-amber-500"
+                            : "bg-white text-stone-600 ring-stone-200 hover:bg-stone-50"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[11px] text-stone-400">
+                  1회 체험·단기 방문은 평균 출석률에서 빠져요. 선택한 버튼을 다시 누르면 해제.
+                </p>
+                {newVisitType === "short_term" && (
+                  <div className="mt-2">
+                    <div className="mb-1 flex items-center justify-between">
+                      <p className="text-[11px] font-medium text-stone-500">종료 예정일</p>
+                      {newVisitEnd && (
+                        <button
+                          type="button"
+                          onClick={() => setNewVisitEnd("")}
+                          className="text-[11px] font-medium text-stone-400 underline hover:text-stone-600"
+                        >
+                          비우기
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="date"
+                      value={newVisitEnd}
+                      onChange={(e) => setNewVisitEnd(e.target.value)}
+                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                    />
+                    <p className="mt-1 text-[11px] text-stone-400">
+                      기본값: 첫 방문일 + 14일. 종료일이 지나면 &apos;기간 종료&apos;로 표시돼요.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+            <div>
+              <p className="mb-1 text-[11px] font-medium text-stone-500">메모 (선택)</p>
+              <input
+                type="text"
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                placeholder="예: 미국에서 2주 방문 · 이름 확인 필요"
+                maxLength={120}
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+              />
             </div>
             <input
               type="tel"

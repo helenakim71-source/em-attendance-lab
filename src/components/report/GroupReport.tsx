@@ -48,7 +48,8 @@ export function GroupReport({ data }: { data: ReportData }) {
 
       <p className="px-1 text-[11px] leading-relaxed text-stone-400">
         ※ 반별(A~E + G 방문) → 학년 → 이름 순 · 1~6학년 대상만 표시 · 출석률은 첫 방문일
-        이후 기록 주수 기준.
+        이후 기록 주수 기준. 단기 방문·1회 체험 학생은 정규 명단과 평균에서 빠지고 출석률
+        탭에서 배지와 함께 볼 수 있어요.
       </p>
     </div>
   );

@@ -11,6 +11,7 @@ export function hasHangul(value: string | null | undefined): boolean {
  * - 한글이 있는 이름: 괄호 안 영문 병기나 뒤에 붙은 영문 이름을 지웁니다.
  *   예) "김태선 (Taeseon Kim)" → "김태선", "국예나 Ye Na Kuk" → "국예나"
  * - 한글 괄호 설명은 그대로 둡니다. 예) "허서연(키르기스스탄)" → 그대로
+ * - 숫자만 있는 구분 번호는 남깁니다. 예) "미국 방문 1" → "미국 방문 1"
  * - 한글이 전혀 없는 영문 전용 이름은 그대로 둡니다. 예) "Minjun Kim" → 그대로
  */
 export function formatStudentDisplayName(name: string | null | undefined): string {
@@ -43,6 +44,11 @@ function stripEnglishTokens(text: string): string {
   return text
     .split(/\s+/)
     .filter(Boolean)
-    .filter((token) => HANGUL_RE.test(token))
+    .filter((token) => HANGUL_RE.test(token) || isNumberToken(token))
     .join(" ");
+}
+
+/** 숫자만 있는 토큰은 영문 이름이 아니라 구분용 번호(예: "미국 방문 1")이므로 그대로 둡니다 */
+function isNumberToken(token: string): boolean {
+  return /^[0-9]+$/.test(token);
 }

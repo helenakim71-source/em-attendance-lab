@@ -5,6 +5,7 @@ import { getSupabase, isSupabaseConfigured } from "./supabase/client";
 import { getKstToday } from "./dates";
 import { computeStudentStat, sumTalentLogs, averageRate } from "./attendance";
 import type { AttendanceDay, AttendanceDayStatus } from "./attendance";
+import { toVisitType } from "./visitors";
 import {
   gradeValueAndLabel,
   isIncludedInAcademicReport,
@@ -23,6 +24,7 @@ import type {
   Notice,
   Student,
   TalentLog,
+  VisitType,
   WeeklyOffering,
 } from "./types";
 
@@ -47,6 +49,9 @@ type DbStudent = {
   dob: string | null;
   contact_info: string | null;
   first_visit_date?: string | null;
+  visit_type?: string | null;
+  visit_end_date?: string | null;
+  note?: string | null;
   sort_order: number;
 };
 
@@ -84,6 +89,9 @@ type ActiveStudentRow = {
   name: string;
   grade: string | null;
   first_visit_date: string | null;
+  visit_type: VisitType | null;
+  visit_end_date: string | null;
+  note: string | null;
   sort_order: number;
 };
 
@@ -111,6 +119,9 @@ function toStudent(row: DbStudent): Student {
     dob: row.dob,
     contactInfo: row.contact_info,
     firstVisitDate: row.first_visit_date ?? null,
+    visitType: toVisitType(row.visit_type),
+    visitEndDate: row.visit_end_date ?? null,
+    note: row.note ?? null,
   };
 }
 
@@ -153,6 +164,15 @@ export function isMissingTableError(error: unknown, table: string): boolean {
   if (e.code === "42P01" || e.code === "PGRST205") return true;
   const text = `${e.message ?? ""} ${e.details ?? ""}`;
   return new RegExp(table, "i").test(text) && /schema cache|could not find the table|does not exist/i.test(text);
+}
+
+/** 방문 유형 컬럼(visit_type · visit_end_date · note) 중 하나라도 스키마에 없을 때 (SQL 실행 전에도 앱이 죽지 않게) */
+export function isVisitorColumnError(error: unknown): boolean {
+  return (
+    isMissingColumnError(error, "visit_type") ||
+    isMissingColumnError(error, "visit_end_date") ||
+    isMissingColumnError(error, "note")
+  );
 }
 
 async function fetchGroupsOnce(): Promise<Group[]> {
@@ -361,6 +381,9 @@ export type StudentAttendanceStat = {
   name: string;
   groupId: string;
   firstVisitDate: string | null;
+  visitType: VisitType | null;
+  visitEndDate: string | null;
+  note: string | null;
   presentCount: number;
   absentCount: number;
   noRecordCount: number;
@@ -409,37 +432,80 @@ async function fetchAllAttendanceRows(startDate: string, endDate: string): Promi
 }
 
 /**
- * 활성 학생 전원 (교사 반 포함). first_visit_date 컬럼이 아직 없으면(PGRST204/42703)
- * 컬럼 없이 다시 조회해 null로 채워요. (SQL 실행 전에도 앱이 죽지 않게)
+ * 활성 학생 전원 (교사 반 포함).
+ * 2026-12-27 스키마: first_visit_date · visit_type · visit_end_date · note.
+ * SQL 마이그레이션 전(컬럼 없음: 42703/PGRST204)이라도 앱이 죽지 않게 단계별로 컬럼을 줄여 다시 조회해요.
  */
 async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
 
+  const baseCols = "id, group_id, name, grade, sort_order";
+  const withFirstVisit = `${baseCols}, first_visit_date`;
+  const withVisitor = `${withFirstVisit}, visit_type, visit_end_date, note`;
+
+  type RawStudent = {
+    id: string;
+    group_id: string;
+    name: string;
+    grade: string | null;
+    first_visit_date?: string | null;
+    visit_type?: string | null;
+    visit_end_date?: string | null;
+    note?: string | null;
+    sort_order: number;
+  };
+
+  const normalize = (rows: RawStudent[]): ActiveStudentRow[] =>
+    rows.map((s) => ({
+      id: s.id,
+      group_id: s.group_id,
+      name: s.name,
+      grade: s.grade,
+      first_visit_date: s.first_visit_date ?? null,
+      visit_type: toVisitType(s.visit_type),
+      visit_end_date: s.visit_end_date ?? null,
+      note: s.note ?? null,
+      sort_order: s.sort_order,
+    }));
+
   const full = await supabase
     .from("students")
-    .select("id, group_id, name, grade, first_visit_date, sort_order")
+    .select(withVisitor)
     .eq("active", true)
     .order("sort_order");
 
-  if (!full.error) {
-    return ((full.data ?? []) as ActiveStudentRow[]).map((s) => ({
-      ...s,
-      first_visit_date: s.first_visit_date ?? null,
-    }));
+  if (!full.error) return normalize((full.data ?? []) as RawStudent[]);
+
+  // 방문 유형 컬럼이 아직 없을 때: 방문 컬럼만 빼고 다시 조회
+  if (isVisitorColumnError(full.error)) {
+    const withoutVisitor = await supabase
+      .from("students")
+      .select(withFirstVisit)
+      .eq("active", true)
+      .order("sort_order");
+    if (!withoutVisitor.error) return normalize((withoutVisitor.data ?? []) as RawStudent[]);
+
+    if (isMissingColumnError(withoutVisitor.error, "first_visit_date")) {
+      const fallback = await supabase
+        .from("students")
+        .select(baseCols)
+        .eq("active", true)
+        .order("sort_order");
+      if (fallback.error) throw fallback.error;
+      return normalize((fallback.data ?? []) as RawStudent[]);
+    }
+    throw withoutVisitor.error;
   }
 
   if (isMissingColumnError(full.error, "first_visit_date")) {
     const fallback = await supabase
       .from("students")
-      .select("id, group_id, name, grade, sort_order")
+      .select(baseCols)
       .eq("active", true)
       .order("sort_order");
     if (fallback.error) throw fallback.error;
-    return ((fallback.data ?? []) as Omit<ActiveStudentRow, "first_visit_date">[]).map((s) => ({
-      ...s,
-      first_visit_date: null,
-    }));
+    return normalize((fallback.data ?? []) as RawStudent[]);
   }
 
   throw full.error;
@@ -564,6 +630,9 @@ export async function fetchYearlyAttendanceStats(
             name: formatStudentDisplayName(s.name),
             groupId: g.id,
             firstVisitDate: s.first_visit_date ?? null,
+            visitType: s.visit_type,
+            visitEndDate: s.visit_end_date,
+            note: s.note,
             presentCount: stat.presentCount,
             absentCount: stat.absentCount,
             noRecordCount: stat.noRecordCount,
@@ -810,6 +879,9 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       gradeNumber: gl.gradeNumber,
       gradeLabel: gl.gradeLabel,
       firstVisitDate: s.first_visit_date ?? null,
+      visitType: s.visit_type,
+      visitEndDate: s.visit_end_date,
+      note: s.note,
       presentCount: stat.presentCount,
       absentCount: stat.absentCount,
       noRecordCount: stat.noRecordCount,

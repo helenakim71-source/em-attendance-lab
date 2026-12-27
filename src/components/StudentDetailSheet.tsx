@@ -5,6 +5,7 @@ import { addTalentLog, deleteTalentLog } from "@/app/actions";
 import { formatMonthDay } from "@/lib/dates";
 import { formatStudentDisplayName } from "@/lib/display-name";
 import { gradeLabel } from "@/lib/grades";
+import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
 import {
   QUICK_TALENT_AMOUNTS,
   TALENT_REASON_CHIPS,
@@ -50,6 +51,7 @@ export function StudentDetailSheet({
   const extraTalent = sumTalentLogs(logs);
   const totalTalent = attendanceTalent + extraTalent;
   const displayName = formatStudentDisplayName(student.name);
+  const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
 
   async function handleSave() {
     const value = Number(amount);
@@ -109,8 +111,22 @@ export function StudentDetailSheet({
         {/* 헤더 */}
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-lg font-bold text-stone-900">{displayName}</p>
-            <p className="text-xs text-stone-500">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate text-lg font-bold text-stone-900">{displayName}</p>
+              {visitBadge && (
+                <span
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${visitBadge.className}`}
+                >
+                  {visitBadge.label}
+                </span>
+              )}
+            </div>
+            {student.note && (
+              <p className="mt-0.5 break-words text-xs text-stone-600">
+                <span className="text-stone-400">메모</span> {student.note}
+              </p>
+            )}
+            <p className="mt-0.5 text-xs text-stone-500">
               {[student.grade ? gradeLabel(student.grade) : null, student.firstVisitDate ? `첫 방문 ${student.firstVisitDate}` : null]
                 .filter(Boolean)
                 .join(" · ") || "학년 미기재"}
@@ -171,6 +187,17 @@ export function StudentDetailSheet({
           ) : (
             <p className="mt-0.5 text-[11px] text-stone-400">
               {year}년 기록된 {stat.eligibleWeeks}주 전체 기준
+            </p>
+          )}
+          {student.visitType === "short_term" && (
+            <p className="mt-0.5 text-[11px] text-amber-700">
+              방문 종료 예정일 {student.visitEndDate ?? "미정"}
+              {visitBadge?.kind === "ended" ? " · 기간 종료" : ""}
+            </p>
+          )}
+          {isExcludedFromAverage(student.visitType) && (
+            <p className="mt-0.5 text-[11px] text-orange-700">
+              {student.visitType === "one_time" ? "1회 체험" : "단기 방문"} 학생은 평균 출석률(전체·학년별·담임별)에서 빠져요.
             </p>
           )}
 

@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
-import { isMissingColumnError, isMissingTableError } from "@/lib/data";
+import { isMissingColumnError, isMissingTableError, isVisitorColumnError } from "@/lib/data";
 import { nextGradeValue } from "@/lib/grades";
-import type { AttendanceStatus, TalentLog } from "@/lib/types";
+import { toVisitType } from "@/lib/visitors";
+import type { AttendanceStatus, TalentLog, VisitType } from "@/lib/types";
 
 function revalidateStudentViews(groupId?: string) {
   if (groupId) revalidatePath(`/groups/${groupId}`);
@@ -63,7 +64,10 @@ export async function addStudent(
   grade?: string,
   dob?: string,
   contactInfo?: string,
-  firstVisitDate?: string | null
+  firstVisitDate?: string | null,
+  visitType?: VisitType | null,
+  visitEndDate?: string | null,
+  note?: string | null
 ): Promise<{
   ok: boolean;
   error?: string;
@@ -75,6 +79,9 @@ export async function addStudent(
     dob: string | null;
     contactInfo: string | null;
     firstVisitDate: string | null;
+    visitType: VisitType | null;
+    visitEndDate: string | null;
+    note: string | null;
   };
 }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
@@ -100,20 +107,35 @@ export async function addStudent(
   };
   const wantsFirstVisit = firstVisitDate !== undefined;
   const visitValue = firstVisitDate ? firstVisitDate : null;
+  const wantsVisitor = visitType !== undefined || visitEndDate !== undefined || note !== undefined;
+  const visitorType = toVisitType(visitType);
+  const visitorFields = {
+    visit_type: visitorType,
+    visit_end_date: visitorType === "short_term" && visitEndDate ? visitEndDate : null,
+    note: note?.trim() ? note.trim() : null,
+  };
 
-  let query = supabase
-    .from("students")
-    .insert([wantsFirstVisit ? { ...baseRow, first_visit_date: visitValue } : baseRow])
-    .select()
-    .single();
-  let { data, error } = await query;
+  const insertRow = (row: Record<string, unknown>) =>
+    supabase.from("students").insert([row]).select().single();
 
-  // SQL 마이그레이션 전(first_visit_date 컬럼 없음)에도 추가는 되게
+  const payload: Record<string, unknown> = { ...baseRow };
+  if (wantsFirstVisit) payload.first_visit_date = visitValue;
+  if (wantsVisitor) Object.assign(payload, visitorFields);
+
+  let { data, error } = await insertRow(payload);
+
+  // SQL 마이그레이션 전(방문 유형 컬럼 없음): 방문 컬럼만 빼고 재시도
+  if (error && wantsVisitor && isVisitorColumnError(error)) {
+    delete payload.visit_type;
+    delete payload.visit_end_date;
+    delete payload.note;
+    ({ data, error } = await insertRow(payload));
+  }
+
+  // first_visit_date 컬럼도 없을 때
   if (error && wantsFirstVisit && isMissingColumnError(error, "first_visit_date")) {
-    query = supabase.from("students").insert([baseRow]).select().single();
-    const retry = await query;
-    data = retry.data;
-    error = retry.error;
+    delete payload.first_visit_date;
+    ({ data, error } = await insertRow(payload));
   }
 
   if (error) return { ok: false, error: error.message };
@@ -129,6 +151,9 @@ export async function addStudent(
       dob: data.dob,
       contactInfo: data.contact_info,
       firstVisitDate: data.first_visit_date ?? null,
+      visitType: toVisitType(data.visit_type),
+      visitEndDate: data.visit_end_date ?? null,
+      note: data.note ?? null,
     },
   };
 }
@@ -136,7 +161,8 @@ export async function addStudent(
 export async function moveStudent(
   studentId: string,
   fromGroupId: string,
-  toGroupId: string
+  toGroupId: string,
+  options?: { clearVisitInfo?: boolean }
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   const supabase = getSupabase();
@@ -152,11 +178,27 @@ export async function moveStudent(
 
   const maxOrder = existing?.[0]?.sort_order ?? 0;
 
-  // group_id·sort_order만 바꿔요. first_visit_date(첫 방문일)는 절대 건드리지 않아 반이 바뀌어도 그대로 보존됩니다.
-  const { error } = await supabase
-    .from("students")
-    .update({ group_id: toGroupId, sort_order: maxOrder + 1 })
-    .eq("id", studentId);
+  const patch: Record<string, unknown> = {
+    group_id: toGroupId,
+    sort_order: maxOrder + 1,
+  };
+  const clearVisitInfo = Boolean(options?.clearVisitInfo);
+  // 정규반(A~E) 정착 이동: 방문 유형·종료 예정일만 비워요.
+  // first_visit_date(첫 방문일)와 note(메모)는 반이 바뀌어도 그대로 보존됩니다.
+  if (clearVisitInfo) {
+    patch.visit_type = null;
+    patch.visit_end_date = null;
+  }
+
+  let { error } = await supabase.from("students").update(patch).eq("id", studentId);
+
+  // SQL 마이그레이션 전(방문 유형 컬럼 없음): 반 이동은 그대로 되게
+  if (error && clearVisitInfo && isVisitorColumnError(error)) {
+    delete patch.visit_type;
+    delete patch.visit_end_date;
+    const retry = await supabase.from("students").update(patch).eq("id", studentId);
+    error = retry.error;
+  }
 
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/groups/${fromGroupId}`);
@@ -280,7 +322,10 @@ export async function updateStudent(
   grade?: string,
   dob?: string,
   contactInfo?: string,
-  firstVisitDate?: string | null
+  firstVisitDate?: string | null,
+  visitType?: VisitType | null,
+  visitEndDate?: string | null,
+  note?: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   const supabase = getSupabase();
@@ -297,13 +342,31 @@ export async function updateStudent(
     patch.first_visit_date = firstVisitDate ? firstVisitDate : null;
   }
 
+  const wantsVisit = visitType !== undefined || visitEndDate !== undefined || note !== undefined;
+  if (visitType !== undefined) patch.visit_type = toVisitType(visitType);
+  if (visitEndDate !== undefined) patch.visit_end_date = visitEndDate ? visitEndDate : null;
+  if (note !== undefined) patch.note = note?.trim() ? note.trim() : null;
+
   let { error } = await supabase.from("students").update(patch).eq("id", id);
 
-  // SQL 마이그레이션 전(first_visit_date 컬럼 없음): 첫 방문일만 빼고 나머지 필드는 저장되게
-  if (error && wantsFirstVisit && isMissingColumnError(error, "first_visit_date")) {
-    const { first_visit_date: _ignored, ...rest } = patch;
-    void _ignored;
-    const retry = await supabase.from("students").update(rest).eq("id", id);
+  // SQL 마이그레이션 전(방문 유형 컬럼 없음): 방문 컬럼만 빼고 나머지 필드는 저장되게
+  if (error && wantsVisit && isVisitorColumnError(error)) {
+    delete patch.visit_type;
+    delete patch.visit_end_date;
+    delete patch.note;
+    const retry = await supabase.from("students").update(patch).eq("id", id);
+    error = retry.error;
+  }
+
+  // first_visit_date 컬럼도 없을 때: 첫 방문일만 빼고 나머지 필드는 저장되게
+  if (
+    error &&
+    wantsFirstVisit &&
+    "first_visit_date" in patch &&
+    isMissingColumnError(error, "first_visit_date")
+  ) {
+    delete patch.first_visit_date;
+    const retry = await supabase.from("students").update(patch).eq("id", id);
     error = retry.error;
   }
 

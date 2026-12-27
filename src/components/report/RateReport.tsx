@@ -7,20 +7,34 @@ import {
   RATE_SORT_OPTIONS,
   buildRateGroupSummary,
   filterAndSortRateRows,
+  filterForAverage,
   type RateSortKey,
   type ReportData,
 } from "@/lib/report";
+import { VisitBadge } from "@/components/VisitBadge";
+import { isExcludedFromAverage } from "@/lib/visitors";
 import { FirstVisitCell, RateBadge, TableShell, Td, Th, TalentCell } from "./shared";
 
 export function RateReport({ data }: { data: ReportData }) {
   const [query, setQuery] = useState("");
   const [groupId, setGroupId] = useState("ALL");
   const [sort, setSort] = useState<RateSortKey>("rateDesc");
+  // 단기 방문·1회 체험은 평균 출석률 계산에서 자동 제외 (기본 ON). 목록에는 배지와 함께 계속 표시
+  const [excludeVisitors, setExcludeVisitors] = useState(true);
+  const today = data.generatedAt;
 
-  const summary = useMemo(() => buildRateGroupSummary(data.students), [data.students]);
-  const overallAvg = useMemo(
-    () => averageRate(data.students.map((s) => s.percentage)),
+  const excludedCount = useMemo(
+    () => data.students.filter((s) => isExcludedFromAverage(s.visitType)).length,
     [data.students]
+  );
+  const counted = useMemo(
+    () => (excludeVisitors ? filterForAverage(data.students) : data.students),
+    [data.students, excludeVisitors]
+  );
+  const summary = useMemo(() => buildRateGroupSummary(counted), [counted]);
+  const overallAvg = useMemo(
+    () => averageRate(counted.map((s) => s.percentage)),
+    [counted]
   );
   const rows = useMemo(
     () => filterAndSortRateRows(data.students, { groupId, query, sort }),
@@ -38,7 +52,9 @@ export function RateReport({ data }: { data: ReportData }) {
           <p className="mt-0.5 text-base font-bold text-white">
             {overallAvg === null ? "-" : `${overallAvg}%`}
           </p>
-          <p className="text-[10px] text-stone-400">{data.students.length}명</p>
+          <p className="text-[10px] text-stone-400">
+            {counted.length}명{excludedCount > 0 && excludeVisitors ? ` · 제외 ${excludedCount}` : ""}
+          </p>
         </div>
         {summary.map((s) => (
           <div
@@ -57,8 +73,26 @@ export function RateReport({ data }: { data: ReportData }) {
       <p className="rounded-xl bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-800 ring-1 ring-sky-100">
         📅 출석률 = 출석 횟수 ÷ <b>첫 방문일 이후</b> 기록 주수. 첫 방문일이 없는 학생은{" "}
         {data.generatedAt.slice(0, 4)}년 기록 주수({data.weeks.length}주) 전체가 분모예요.
-        분모가 0주면 - 로 표시돼요.
+        분모가 0주면 - 로 표시돼요. <b>단기 방문·1회 체험</b> 학생은 평균 출석률에서 자동
+        제외되고, 아래 목록에는 배지와 함께 보여요.
       </p>
+
+      {/* 단기·1회 방문 평균 제외 토글 (기본 제외) */}
+      <label className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-xs shadow-sm ring-1 ring-stone-200/60">
+        <span className="font-medium text-stone-600">
+          단기·1회 방문 평균 제외
+          <span className="ml-1 font-normal text-stone-400">
+            (전체·반별 평균에서 빼기{excludedCount > 0 ? ` · ${excludedCount}명` : ""})
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={excludeVisitors}
+          onChange={(e) => setExcludeVisitors(e.target.checked)}
+          aria-label="단기·1회 방문 평균 제외"
+          className="h-4 w-4 shrink-0 accent-amber-500"
+        />
+      </label>
 
       {/* 검색 · 반 필터 · 정렬 */}
       <div className="space-y-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
@@ -117,7 +151,20 @@ export function RateReport({ data }: { data: ReportData }) {
           <tbody className="divide-y divide-stone-100">
             {rows.map((r) => (
               <tr key={r.id}>
-                <Td className="font-semibold text-stone-800">{r.displayName}</Td>
+                <Td className="font-semibold text-stone-800">
+                  <div className="flex items-center gap-1.5">
+                    <span>{r.displayName}</span>
+                    <VisitBadge visitType={r.visitType} visitEndDate={r.visitEndDate} today={today} />
+                  </div>
+                  {r.note && (
+                    <div
+                      className="max-w-[200px] truncate text-[10px] font-normal text-stone-400"
+                      title={r.note}
+                    >
+                      {r.note}
+                    </div>
+                  )}
+                </Td>
                 <Td className="text-stone-600">{groupTeacherLabel(r.groupId, r.teacher)}</Td>
                 <Td className="text-stone-600">{r.gradeLabel || "-"}</Td>
                 <Td align="right">
