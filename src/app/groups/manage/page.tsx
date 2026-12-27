@@ -12,8 +12,8 @@ export default async function ManageGroupsPage() {
   const groups = configured ? await fetchGroups() : [];
 
   return (
-    <div className="flex min-h-full flex-col bg-stone-50">
-      <AppHeader title="Manage Groups" backHref="/" />
+    <div className="flex min-h-full flex-col bg-white">
+      <AppHeader title="반 관리" backHref="/" />
       {!configured && <SetupBanner />}
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
         <ManageGroupsForm groups={groups} />

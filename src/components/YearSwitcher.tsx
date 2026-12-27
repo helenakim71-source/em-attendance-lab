@@ -37,7 +37,7 @@ export function YearSwitcher({
   return (
     <nav aria-label={ariaLabel} className="flex flex-wrap items-center gap-1">
       {!compact && (
-        <span className="px-1 text-[11px] font-semibold text-stone-400">연도</span>
+        <span className="px-1 text-[11px] font-semibold text-gray-400">연도</span>
       )}
       {years.map((year) => {
         const active = year === selectedYear;
@@ -51,8 +51,8 @@ export function YearSwitcher({
               compact ? "px-2 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
             } ${
               active
-                ? "bg-amber-500 text-white ring-amber-500 shadow-sm"
-                : "bg-white text-stone-600 ring-stone-200 hover:bg-stone-50 hover:text-stone-800"
+                ? "bg-gray-900 text-white ring-gray-900"
+                : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50 hover:text-gray-900"
             }`}
           >
             {year}

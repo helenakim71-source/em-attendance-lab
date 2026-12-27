@@ -36,8 +36,8 @@ export default async function GroupPage({
 
   if (!configured) {
     return (
-      <div className="flex min-h-full flex-col bg-stone-50">
-        <AppHeader title={`Group ${groupId.toUpperCase()}`} backHref="/" />
+      <div className="flex min-h-full flex-col bg-white">
+        <AppHeader title={`Group ${groupId.toUpperCase()} 출석`} backHref="/" />
         <SetupBanner />
         <BottomNav />
       </div>
@@ -113,9 +113,9 @@ export default async function GroupPage({
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-stone-50">
+    <div className="flex min-h-full flex-col bg-white">
       <AppHeader
-        title={`Group ${group.id} Attendance`}
+        title={`${group.name} 출석`}
         subtitle={group.teacher ?? undefined}
         backHref="/"
       />
@@ -124,7 +124,7 @@ export default async function GroupPage({
         <div className="mb-4">
           <Suspense
             fallback={
-              <div className="h-14 animate-pulse rounded-xl bg-stone-200" />
+              <div className="h-14 animate-pulse rounded-xl bg-gray-100" />
             }
           >
             <WeekSelector weekDate={weekDate} />

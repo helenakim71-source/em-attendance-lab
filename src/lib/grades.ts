@@ -1,15 +1,15 @@
 export const GRADE_OPTIONS: { value: string; label: string }[] = [
   { value: "K", label: "Kinder" },
-  { value: "1st", label: "Grade 1" },
-  { value: "2nd", label: "Grade 2" },
-  { value: "3rd", label: "Grade 3" },
-  { value: "4th", label: "Grade 4" },
-  { value: "5th", label: "Grade 5" },
-  { value: "6th", label: "Grade 6" },
-  { value: "7th", label: "Grade 7" },
-  { value: "8th", label: "Grade 8" },
-  { value: "9th", label: "Grade 9" },
-  { value: "10+", label: "Grade 10+" },
+  { value: "1st", label: "1학년" },
+  { value: "2nd", label: "2학년" },
+  { value: "3rd", label: "3학년" },
+  { value: "4th", label: "4학년" },
+  { value: "5th", label: "5학년" },
+  { value: "6th", label: "6학년" },
+  { value: "7th", label: "7학년" },
+  { value: "8th", label: "8학년" },
+  { value: "9th", label: "9학년" },
+  { value: "10+", label: "10학년+" },
 ];
 
 /** 어떤 형태로 입력된 학년이든 목록의 값(K, 1st ... 9th, 10+)으로 바꿔요. 못 알아보면 null */

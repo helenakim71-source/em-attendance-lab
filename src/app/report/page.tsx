@@ -45,12 +45,12 @@ export default async function ReportPage({
   const years = buildYearOptions(recordedYears, currentYear, year, includeNextYear);
 
   return (
-    <div className="flex min-h-full flex-col bg-stone-50">
-      <AppHeader title="Report" subtitle="학년별 · 담임별 · 출석률 · 헌금 집계" />
+    <div className="flex min-h-full flex-col bg-white">
+      <AppHeader title="리포트" subtitle="학년별 · 담임별 · 출석률 · 헌금 집계" />
       {!configured && <SetupBanner />}
 
       {error && (
-        <div className="mx-4 mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="mx-4 mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
           리포트를 불러오지 못했어요 ({error}). 잠시 뒤 새로고침해 주세요.
         </div>
       )}

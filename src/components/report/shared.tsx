@@ -14,7 +14,7 @@ export function RateBadge({
       <span className={`text-xs font-bold ${rateTextColor(percentage)}`}>
         {formatRate(percentage)}
       </span>
-      <span className="text-[10px] font-normal text-stone-400">
+      <span className="text-[10px] font-normal text-gray-400">
         ({present}/{eligible})
       </span>
     </span>
@@ -23,15 +23,15 @@ export function RateBadge({
 
 export function TalentCell({ total }: { total: number }) {
   return (
-    <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-amber-700">
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-gray-700">
       ⭐ {total}
     </span>
   );
 }
 
 export function FirstVisitCell({ date }: { date: string | null }) {
-  if (!date) return <span className="text-stone-300">-</span>;
-  return <span className="whitespace-nowrap text-[11px] font-medium text-sky-700">{date}</span>;
+  if (!date) return <span className="text-gray-300">-</span>;
+  return <span className="whitespace-nowrap text-[11px] font-medium text-gray-600">{date}</span>;
 }
 
 export function TableShell({
@@ -44,10 +44,10 @@ export function TableShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl bg-white shadow-sm ring-1 ring-stone-200/60">
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-stone-100 px-3 py-2.5">
-        <p className="text-sm font-semibold text-stone-700">{title}</p>
-        {subtitle && <p className="text-[11px] text-stone-400">{subtitle}</p>}
+    <div className="rounded-xl border border-gray-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gray-100 px-3 py-2.5">
+        <p className="text-sm font-semibold text-gray-900">{title}</p>
+        {subtitle && <p className="text-[11px] text-gray-400">{subtitle}</p>}
       </div>
       <div className="overflow-x-auto">{children}</div>
     </div>

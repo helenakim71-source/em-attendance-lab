@@ -58,20 +58,21 @@ export default async function HomePage() {
   }
 
   const totalStudents = groups
-  .filter((g) => g.id !== "TEACHER")
-  .reduce((sum, g) => sum + g.studentCount, 0);
+    .filter((g) => g.id !== "TEACHER")
+    .reduce((sum, g) => sum + g.studentCount, 0);
   const totalTeachers = groups.find((g) => g.id === "TEACHER")?.studentCount ?? 0;
+  const regularGroupCount = groups.filter((g) => g.id !== "TEACHER").length;
 
   const summaryStudentTotal = summaryDetail.regularPresent + summaryDetail.visitorPresent;
   const summaryText = formatAttendanceSummaryText(summaryDetail);
 
   return (
-    <div className="flex min-h-full flex-col bg-stone-50">
+    <div className="flex min-h-full flex-col bg-white">
       <AppHeader
-        title="Attendance"
+        title="출석"
         subtitle={
           groups.length > 0
-            ? `${groups.filter(g => g.id !== "TEACHER").length} groups · ${totalStudents} students · ${totalTeachers} teachers`
+            ? `${regularGroupCount}개 반 · ${totalStudents}명 · 교사 ${totalTeachers}명`
             : "EM Children Ministry"
         }
       />
@@ -79,35 +80,38 @@ export default async function HomePage() {
       {!configured && <SetupBanner />}
 
       {error && (
-        <div className="mx-4 mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Couldn&apos;t load the data right now ({error}). Please refresh the page in a moment.
+        <div className="mx-4 mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          데이터를 불러오지 못했어요 ({error}). 잠시 뒤 새로고침해 주세요.
         </div>
       )}
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
-        <section className="mb-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 p-5 text-white shadow-lg shadow-amber-200/40">
-          <p className="text-sm font-medium text-amber-100">
-            {formatWeekLabel(weekDate)}
-          </p>
-          <h2 className="mt-1 text-xl font-bold">EM Children Ministry</h2>
-          <p className="mt-2 text-sm text-amber-100/90">
-            Select a group to take attendance
+        <section className="mb-4 rounded-2xl border border-gray-200 bg-white p-5">
+          <div className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-gray-900" />
+            <p className="text-xs font-medium text-gray-500">
+              {formatWeekLabel(weekDate)}
+            </p>
+          </div>
+          <h2 className="mt-1 text-xl font-bold text-gray-900">EM Children</h2>
+          <p className="mt-1.5 text-sm text-gray-500">
+            출석할 반을 선택하세요.
           </p>
         </section>
 
         {/* 이번 주일 출석 요약 — 1탭 복사 (참관/OB/게스트 칸 제외, 학생/교사 수만) */}
-        <section className="mb-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200/60">
+        <section className="mb-3 rounded-2xl border border-gray-200 bg-white p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-stone-500">
+              <p className="text-xs font-semibold text-gray-500">
                 {formatMonthDay(weekDate)} 주일 출석 요약
               </p>
-              <p className="mt-1 text-lg font-bold text-stone-800">
+              <p className="mt-1 text-lg font-bold text-gray-900">
                 학생 {summaryStudentTotal}
-                <span className="mx-1.5 text-stone-300">·</span>
+                <span className="mx-1.5 text-gray-300">·</span>
                 교사 {summaryDetail.teacherPresent}
               </p>
-              <p className="mt-0.5 break-keep text-[11px] leading-relaxed text-stone-500">
+              <p className="mt-0.5 break-keep text-[11px] leading-relaxed text-gray-500">
                 {summaryDetail.hasRecords
                   ? `기등록 ${summaryDetail.regularPresent} · 방문 ${summaryDetail.visitorPresent}`
                   : "이 주일 출석 기록이 아직 없어요."}
@@ -130,12 +134,12 @@ export default async function HomePage() {
         )}
 
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-stone-700">Groups</h2>
+          <h2 className="text-sm font-semibold text-gray-900">반 목록</h2>
           <Link
             href="/groups/manage"
-            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-700"
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
           >
-            Manage Groups
+            반 관리
           </Link>
         </div>
 
@@ -150,8 +154,8 @@ export default async function HomePage() {
             ))}
           </div>
         ) : configured && !error ? (
-          <p className="text-center text-sm text-stone-500">
-            No groups found. Run the schema SQL to seed groups A–E.
+          <p className="text-center text-sm text-gray-500">
+            표시할 반이 없어요. Supabase에 반(A~E)을 먼저 등록해 주세요.
           </p>
         ) : null}
       </main>

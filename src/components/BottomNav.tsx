@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const NAV_ITEMS = [
   {
     href: "/",
-    label: "Groups",
+    label: "홈",
     match: (path: string) => path === "/" || path.startsWith("/groups"),
     icon: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/offering",
-    label: "Offering",
+    label: "헌금",
     match: (path: string) => path.startsWith("/offering"),
     icon: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">
@@ -26,7 +26,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/notice",
-    label: "Notice",
+    label: "공지",
     match: (path: string) => path.startsWith("/notice"),
     icon: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">
@@ -36,7 +36,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/report",
-    label: "Report",
+    label: "리포트",
     match: (path: string) => path.startsWith("/report"),
     icon: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">
@@ -50,7 +50,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-stone-200/80 bg-white/95 backdrop-blur-md">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-lg">
         {NAV_ITEMS.map((item) => {
           const isActive = item.match(pathname);
@@ -58,16 +58,19 @@ export function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 transition-colors ${
                 isActive
-                  ? "text-amber-700"
-                  : "text-stone-400 hover:text-stone-600"
+                  ? "text-gray-900"
+                  : "text-gray-400 hover:text-gray-600"
               }`}
             >
-              <span className={isActive ? "text-amber-600" : ""}>
+              <span className={isActive ? "text-gray-900" : ""}>
                 {item.icon}
               </span>
-              <span className="text-[11px] font-medium">{item.label}</span>
+              <span className={`text-[11px] ${isActive ? "font-semibold" : "font-medium"}`}>
+                {item.label}
+              </span>
             </Link>
           );
         })}

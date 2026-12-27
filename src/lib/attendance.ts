@@ -77,16 +77,16 @@ export function formatRateWithCount(percentage: number | null, present: number, 
 }
 
 export function rateTextColor(percentage: number | null | undefined): string {
-  if (percentage === null || percentage === undefined) return "text-stone-400";
+  if (percentage === null || percentage === undefined) return "text-gray-400";
   if (percentage >= 80) return "text-emerald-600";
-  if (percentage >= 50) return "text-amber-600";
+  if (percentage >= 50) return "text-gray-600";
   return "text-rose-500";
 }
 
 export function rateBarColor(percentage: number | null | undefined): string {
-  if (percentage === null || percentage === undefined) return "bg-stone-300";
-  if (percentage >= 80) return "bg-emerald-400";
-  if (percentage >= 50) return "bg-amber-400";
+  if (percentage === null || percentage === undefined) return "bg-gray-200";
+  if (percentage >= 80) return "bg-emerald-500";
+  if (percentage >= 50) return "bg-gray-500";
   return "bg-rose-400";
 }
 

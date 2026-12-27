@@ -21,19 +21,20 @@ export function NewFriendBadges({ summary }: { summary: NewFriendSummary }) {
     setOpen((prev) => (prev === key ? null : key));
   }
 
+  const chip = (count: number) =>
+    count > 0
+      ? "bg-gray-900 text-white ring-gray-900 hover:bg-gray-800"
+      : "bg-white text-gray-400 ring-gray-200 hover:bg-gray-50";
+
   return (
-    <div className="rounded-xl bg-white px-3 py-2.5 shadow-sm ring-1 ring-stone-200/60">
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5 text-[11px] font-semibold text-stone-500">새친구 점검</span>
+        <span className="mr-0.5 text-[11px] font-semibold text-gray-500">새친구 점검</span>
         <button
           type="button"
           onClick={() => toggle("contact")}
           aria-expanded={open === "contact"}
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-colors ${
-            missingContact > 0
-              ? "bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100"
-              : "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100"
-          }`}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-colors ${chip(missingContact)}`}
         >
           연락처 없음 {missingContact}명
         </button>
@@ -41,36 +42,32 @@ export function NewFriendBadges({ summary }: { summary: NewFriendSummary }) {
           type="button"
           onClick={() => toggle("band")}
           aria-expanded={open === "band"}
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-colors ${
-            notInvited > 0
-              ? "bg-amber-50 text-amber-700 ring-amber-200 hover:bg-amber-100"
-              : "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100"
-          }`}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-colors ${chip(notInvited)}`}
         >
           밴드 미초대 {notInvited}명
         </button>
       </div>
 
       {open && (
-        <div className="mt-2 rounded-lg bg-stone-50 p-2.5 ring-1 ring-stone-200/60">
-          <p className="mb-1.5 text-[11px] font-semibold text-stone-500">
+        <div className="mt-2 rounded-lg bg-gray-50 p-2.5 ring-1 ring-gray-200">
+          <p className="mb-1.5 text-[11px] font-semibold text-gray-500">
             {open === "contact" ? "연락처 없는 새친구" : "밴드 아직 초대 안 한 새친구"}
           </p>
           {(open === "contact" ? summary.missingContact : summary.notInvited).length === 0 ? (
-            <p className="text-xs text-emerald-700">없어요 — 모두 완료됐어요.</p>
+            <p className="text-xs text-gray-500">없어요 — 모두 완료됐어요.</p>
           ) : (
             <ul className="space-y-1">
               {(open === "contact" ? summary.missingContact : summary.notInvited).map((item: NewFriendItem) => (
                 <li key={item.id} className="flex items-center justify-between gap-2 text-xs">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-medium text-stone-700">{item.name}</span>
-                    <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-medium text-stone-500 ring-1 ring-stone-200">
+                    <span className="truncate font-medium text-gray-800">{item.name}</span>
+                    <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-500 ring-1 ring-gray-200">
                       {groupShortLabel(item.groupId)}
                     </span>
                   </span>
                   <Link
                     href={`/groups/${item.groupId}`}
-                    className="shrink-0 text-[11px] font-medium text-amber-700 underline hover:text-amber-800"
+                    className="shrink-0 text-[11px] font-medium text-gray-900 underline underline-offset-2 hover:text-gray-600"
                   >
                     반 열기
                   </Link>

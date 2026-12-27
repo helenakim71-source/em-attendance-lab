@@ -1,54 +1,28 @@
 import type { GroupId } from "./types";
 
+/**
+ * 반 구분은 색 대신 반 코드(A~E, G, H, N, T)로 한다.
+ * 모든 반이 같은 흰 카드 · 얇은 회색 테두리 · 진한 글씨 톤을 쓴다.
+ */
+const GROUP_STYLE = {
+  color: "text-gray-900",
+  bgColor: "bg-white",
+  borderColor: "border-gray-200",
+};
+
 export const GROUP_STYLES: Record<
   GroupId,
   { color: string; bgColor: string; borderColor: string }
 > = {
-  A: {
-    color: "text-indigo-700",
-    bgColor: "bg-indigo-50",
-    borderColor: "border-indigo-200",
-  },
-  B: {
-    color: "text-emerald-700",
-    bgColor: "bg-emerald-50",
-    borderColor: "border-emerald-200",
-  },
-  C: {
-    color: "text-amber-700",
-    bgColor: "bg-amber-50",
-    borderColor: "border-amber-200",
-  },
-  D: {
-    color: "text-rose-700",
-    bgColor: "bg-rose-50",
-    borderColor: "border-rose-200",
-  },
-  E: {
-    color: "text-sky-700",
-    bgColor: "bg-sky-50",
-    borderColor: "border-sky-200",
-  },
-  G: {
-    color: "text-teal-700",
-    bgColor: "bg-teal-50",
-    borderColor: "border-teal-200",
-  },
-  H: {
-    color: "text-slate-700",
-    bgColor: "bg-slate-100",
-    borderColor: "border-slate-200",
-  },
-  N: {
-    color: "text-orange-700",
-    bgColor: "bg-orange-50",
-    borderColor: "border-orange-200",
-  },
-  TEACHER: {
-    color: "text-violet-700",
-    bgColor: "bg-violet-50",
-    borderColor: "border-violet-200",
-  },
+  A: GROUP_STYLE,
+  B: GROUP_STYLE,
+  C: GROUP_STYLE,
+  D: GROUP_STYLE,
+  E: GROUP_STYLE,
+  G: GROUP_STYLE,
+  H: GROUP_STYLE,
+  N: GROUP_STYLE,
+  TEACHER: GROUP_STYLE,
 };
 
 export function getGroupStyle(id: string) {

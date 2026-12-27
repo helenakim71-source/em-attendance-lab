@@ -34,8 +34,8 @@ export default async function OfferingPage({
 
   if (!configured) {
     return (
-      <div className="flex min-h-full flex-col bg-stone-50">
-        <AppHeader title="Weekly Offering" subtitle="Sunday offering & attendance" />
+      <div className="flex min-h-full flex-col bg-white">
+        <AppHeader title="헌금" subtitle="주일 헌금 · 출석 통계" />
         <SetupBanner />
         <BottomNav />
       </div>
@@ -53,12 +53,12 @@ export default async function OfferingPage({
   const years = buildYearOptions(recordedYears, currentYear, selectedYear, includeNextYear);
 
   return (
-    <div className="flex min-h-full flex-col bg-stone-50">
-      <AppHeader title="Weekly Offering" subtitle="Sunday offering & attendance" />
+    <div className="flex min-h-full flex-col bg-white">
+      <AppHeader title="헌금" subtitle="주일 헌금 · 출석 통계" />
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
         <div className="mb-4">
           <Suspense
-            fallback={<div className="h-14 animate-pulse rounded-xl bg-stone-200" />}
+            fallback={<div className="h-14 animate-pulse rounded-xl bg-gray-100" />}
           >
             <WeekSelector weekDate={weekDate} />
           </Suspense>

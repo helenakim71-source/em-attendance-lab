@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EM Children · Attendance",
+  title: "EM Children · 출석",
   description: "EM Children Ministry attendance, offering & notices",
 };
 

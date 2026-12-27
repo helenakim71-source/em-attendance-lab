@@ -63,12 +63,12 @@ export function CopyButton({
         onClick={handleCopy}
         disabled={disabled}
         title={disabled ? disabledHint : text}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
           state === "copied"
             ? "bg-emerald-600 text-white"
             : state === "failed"
-              ? "bg-rose-500 text-white"
-              : "bg-amber-600 text-white hover:bg-amber-700"
+              ? "bg-rose-600 text-white"
+              : "bg-gray-900 text-white hover:bg-gray-800"
         } ${className}`}
       >
         <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -85,7 +85,7 @@ export function CopyButton({
         {state === "copied" ? copiedLabel : state === "failed" ? "복사 실패 — 길게 눌러 선택" : label}
       </button>
       {disabled && disabledHint && (
-        <span className="text-[10px] text-stone-400">{disabledHint}</span>
+        <span className="text-[10px] text-gray-400">{disabledHint}</span>
       )}
     </span>
   );

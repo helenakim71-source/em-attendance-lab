@@ -50,13 +50,13 @@ export function NewFriendChecklist({
   if (variant === "sheet") {
     return (
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100">
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-stone-400">연락처</p>
+            <p className="text-[11px] font-medium text-gray-400">연락처</p>
             {hasContact ? (
-              <p className="truncate text-sm font-semibold text-stone-800">{contactInfo}</p>
+              <p className="truncate text-sm font-semibold text-gray-800">{contactInfo}</p>
             ) : (
-              <span className="mt-0.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-600 ring-1 ring-rose-200">
+              <span className="mt-0.5 inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200">
                 연락처 없음
               </span>
             )}
@@ -66,7 +66,7 @@ export function NewFriendChecklist({
               입력됨
             </span>
           ) : (
-            <span className="shrink-0 text-[10px] text-stone-400">Edit에서 추가</span>
+            <span className="shrink-0 text-[10px] text-gray-400">수정에서 추가</span>
           )}
         </div>
         <button
@@ -77,13 +77,13 @@ export function NewFriendChecklist({
           className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left ring-1 transition-colors disabled:opacity-60 ${
             invited
               ? "bg-emerald-50 ring-emerald-200 hover:bg-emerald-100"
-              : "bg-white ring-stone-200 hover:bg-stone-50"
+              : "bg-white ring-gray-200 hover:bg-gray-50"
           }`}
         >
           <span className="flex items-center gap-2">
             <span
               className={`flex h-4 w-4 items-center justify-center rounded border ${
-                invited ? "border-emerald-500 bg-emerald-500 text-white" : "border-stone-300 bg-white"
+                invited ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 bg-white"
               }`}
             >
               {invited && (
@@ -92,12 +92,12 @@ export function NewFriendChecklist({
                 </svg>
               )}
             </span>
-            <span className="text-sm font-medium text-stone-700">밴드 초대</span>
+            <span className="text-sm font-medium text-gray-700">밴드 초대</span>
           </span>
           <span
             className={`text-[11px] font-semibold ${
-              invited ? "text-emerald-700" : "text-amber-700"
-            }`}
+            invited ? "text-emerald-700" : "text-gray-500"
+          }`}
           >
             {isPending
               ? "저장 중…"
@@ -118,7 +118,7 @@ export function NewFriendChecklist({
           연락처 ✓
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600 ring-1 ring-rose-200">
+        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600 ring-1 ring-gray-200">
           연락처 없음
         </span>
       )}
@@ -133,12 +133,12 @@ export function NewFriendChecklist({
         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 transition-colors disabled:opacity-60 ${
           invited
             ? "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100"
-            : "bg-amber-50 text-amber-700 ring-amber-200 hover:bg-amber-100"
+            : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50"
         }`}
       >
         <span
           className={`flex h-3 w-3 items-center justify-center rounded-sm border ${
-            invited ? "border-emerald-500 bg-emerald-500 text-white" : "border-amber-400 bg-white"
+            invited ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 bg-white"
           }`}
         >
           {invited && (

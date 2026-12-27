@@ -13,8 +13,8 @@ export default async function NoticePage() {
 
   if (!configured) {
     return (
-      <div className="flex min-h-full flex-col bg-stone-50">
-        <AppHeader title="Notices" subtitle="Weekly events & announcements" />
+      <div className="flex min-h-full flex-col bg-white">
+        <AppHeader title="공지" subtitle="주일 담당 · 행사 안내" />
         <SetupBanner />
         <BottomNav />
       </div>
@@ -31,8 +31,8 @@ export default async function NoticePage() {
   ]);
 
   return (
-    <div className="flex min-h-full flex-col bg-stone-50">
-      <AppHeader title="Notices" subtitle="Weekly events & announcements" />
+    <div className="flex min-h-full flex-col bg-white">
+      <AppHeader title="공지" subtitle="주일 담당 · 행사 안내" />
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
         <SundayDutyBoard
           thisSunday={thisSunday}

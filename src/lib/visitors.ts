@@ -57,9 +57,9 @@ export function normalizeDateValue(value: string | null | undefined): string | n
 
 /**
  * 학생 행 · 상세 바텀시트 · 리포트에 붙는 방문 배지.
- * - one_time   → "1회 체험" (파란 배지)
- * - short_term → "단기 · ~MM/DD" (종료 예정일이 오늘보다 지났으면 "기간 종료" 주황 배지)
- * - pending    → "등록 대기" (초록 배지)
+ * - one_time   → "1회 체험" (연회색 모노톤 칩)
+ * - short_term → "단기 · ~MM/DD" (종료 예정일이 오늘보다 지났으면 "기간 종료" 차콜 칩)
+ * - pending    → "등록 대기" (연회색 모노톤 칩)
  * - null       → 배지 없음 (정규 학생)
  */
 export function getVisitBadge(
@@ -74,14 +74,14 @@ export function getVisitBadge(
     return {
       kind: "one_time",
       label: "1회 체험",
-      className: "bg-sky-50 text-sky-700 ring-sky-200",
+      className: "bg-gray-50 text-gray-600 ring-gray-200",
     };
   }
   if (type === "pending") {
     return {
       kind: "pending",
       label: "등록 대기",
-      className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+      className: "bg-gray-50 text-gray-600 ring-gray-200",
     };
   }
 
@@ -90,13 +90,13 @@ export function getVisitBadge(
     return {
       kind: "ended",
       label: "기간 종료",
-      className: "bg-orange-100 text-orange-800 ring-orange-300",
+      className: "bg-gray-900 text-white ring-gray-900",
     };
   }
   return {
     kind: "short_term",
     label: end ? `단기 · ~${formatMonthDaySlash(end)}` : "단기 방문",
-    className: "bg-amber-50 text-amber-700 ring-amber-200",
+    className: "bg-gray-50 text-gray-600 ring-gray-200",
   };
 }
 

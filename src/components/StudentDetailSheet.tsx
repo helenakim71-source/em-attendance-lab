@@ -90,7 +90,7 @@ export function StudentDetailSheet({
   function renderLogRow(log: TalentLog) {
     return (
       <li key={log.id} className="flex items-center gap-2 px-3 py-2">
-        <span className="w-16 shrink-0 text-[11px] text-stone-400">
+        <span className="w-16 shrink-0 text-[11px] text-gray-400">
           {log.logDate}
         </span>
         <span
@@ -100,7 +100,7 @@ export function StudentDetailSheet({
         >
           {formatSignedAmount(log.amount)}
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs text-stone-600">
+        <span className="min-w-0 flex-1 truncate text-xs text-gray-600">
           {log.reason || "사유 없음"}
         </span>
         <button
@@ -136,7 +136,7 @@ export function StudentDetailSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-stone-900/40"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-gray-900/40"
       onClick={onClose}
       role="presentation"
     >
@@ -151,7 +151,7 @@ export function StudentDetailSheet({
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="truncate text-lg font-bold text-stone-900">{displayName}</p>
+              <p className="truncate text-lg font-bold text-gray-900">{displayName}</p>
               {visitBadge && (
                 <span
                   className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${visitBadge.className}`}
@@ -161,11 +161,11 @@ export function StudentDetailSheet({
               )}
             </div>
             {student.note && (
-              <p className="mt-0.5 break-words text-xs text-stone-600">
-                <span className="text-stone-400">메모</span> {student.note}
+              <p className="mt-0.5 break-words text-xs text-gray-600">
+                <span className="text-gray-400">메모</span> {student.note}
               </p>
             )}
-            <p className="mt-0.5 text-xs text-stone-500">
+            <p className="mt-0.5 text-xs text-gray-500">
               {[student.grade ? gradeLabel(student.grade) : null, student.firstVisitDate ? `첫 방문 ${student.firstVisitDate}` : null]
                 .filter(Boolean)
                 .join(" · ") || "학년 미기재"}
@@ -174,7 +174,7 @@ export function StudentDetailSheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200"
             aria-label="닫기"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -185,8 +185,8 @@ export function StudentDetailSheet({
 
         {/* 새친구 체크리스트 — G(방문)·N(신규) 반 학생만: 연락처 · 밴드 초대 딱 2개 */}
         {isVisitorGroup(groupId) && (
-          <div className="mb-3 rounded-xl bg-sky-50/70 p-3 ring-1 ring-sky-100">
-            <p className="mb-2 text-xs font-semibold text-sky-800">새친구 체크리스트</p>
+          <div className="mb-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <p className="mb-2 text-xs font-semibold text-gray-700">새친구 체크리스트</p>
             <NewFriendChecklist
               variant="sheet"
               studentId={student.id}
@@ -201,63 +201,63 @@ export function StudentDetailSheet({
 
         {/* 요약 3칸 */}
         <div className="mb-3 grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-emerald-50 p-3 text-center ring-1 ring-emerald-100">
-            <p className="text-[11px] font-medium text-emerald-700">출석</p>
-            <p className="mt-0.5 text-lg font-bold text-emerald-700">
+          <div className="rounded-xl border border-gray-200 bg-white p-3 text-center">
+            <p className="text-[11px] font-medium text-gray-500">출석</p>
+            <p className="mt-0.5 text-lg font-bold text-gray-900">
               +{attendanceTalent}
             </p>
           </div>
-          <div className="rounded-xl bg-amber-50 p-3 text-center ring-1 ring-amber-100">
-            <p className="text-[11px] font-medium text-amber-700">추가</p>
+          <div className="rounded-xl border border-gray-200 bg-white p-3 text-center">
+            <p className="text-[11px] font-medium text-gray-500">추가</p>
             <p
               className={`mt-0.5 text-lg font-bold ${
-                extraTalent < 0 ? "text-rose-500" : "text-amber-700"
+                extraTalent < 0 ? "text-rose-500" : "text-gray-900"
               }`}
             >
               {formatSignedAmount(extraTalent)}
             </p>
           </div>
-          <div className="rounded-xl bg-stone-900 p-3 text-center">
-            <p className="text-[11px] font-medium text-stone-300">총 달란트</p>
+          <div className="rounded-xl bg-gray-900 p-3 text-center">
+            <p className="text-[11px] font-medium text-gray-300">총 달란트</p>
             <p className="mt-0.5 text-lg font-bold text-white">⭐ {totalTalent}</p>
           </div>
         </div>
 
         {/* 올해 출석 현황 */}
-        <div className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200/60">
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-stone-600">{year}년 출석 현황</p>
+            <p className="text-xs font-semibold text-gray-600">{year}년 출석 현황</p>
             <p className={`text-sm font-bold ${rateTextColor(stat.percentage)}`}>
               {formatRateWithCount(stat.percentage, stat.presentCount, stat.eligibleWeeks)}
             </p>
           </div>
-          <p className="mt-1 text-[11px] text-stone-500">
+          <p className="mt-1 text-[11px] text-gray-500">
             출석 {stat.presentCount} · 결석 {stat.absentCount} · 기록 없음 {stat.noRecordCount}
           </p>
           {student.firstVisitDate ? (
-            <p className="mt-0.5 text-[11px] text-amber-700">
+            <p className="mt-0.5 text-[11px] text-gray-600">
               첫 방문 {student.firstVisitDate} 이후 {stat.eligibleWeeks}주로 계산
               {stat.excludedWeeks > 0 ? ` (그 전 ${stat.excludedWeeks}주는 제외)` : ""}
             </p>
           ) : (
-            <p className="mt-0.5 text-[11px] text-stone-400">
+            <p className="mt-0.5 text-[11px] text-gray-400">
               {year}년 기록된 {stat.eligibleWeeks}주 전체 기준
             </p>
           )}
           {student.visitType === "short_term" && (
-            <p className="mt-0.5 text-[11px] text-amber-700">
+            <p className="mt-0.5 text-[11px] text-gray-600">
               방문 종료 예정일 {student.visitEndDate ?? "미정"}
               {visitBadge?.kind === "ended" ? " · 기간 종료" : ""}
             </p>
           )}
           {isExcludedFromAverage(student.visitType) && (
-            <p className="mt-0.5 text-[11px] text-orange-700">
+            <p className="mt-0.5 text-[11px] text-gray-600">
               {student.visitType === "one_time" ? "1회 체험" : "단기 방문"} 학생은 평균 출석률(전체·학년별·담임별)에서 빠져요.
             </p>
           )}
 
           {stat.history.length === 0 ? (
-            <p className="mt-2 text-[11px] text-stone-400">해당 기간에 기록된 주일이 없어요.</p>
+            <p className="mt-2 text-[11px] text-gray-400">해당 기간에 기록된 주일이 없어요.</p>
           ) : (
             <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6">
               {stat.history.map((h) => (
@@ -265,10 +265,10 @@ export function StudentDetailSheet({
                   key={h.date}
                   className={`rounded-lg px-1 py-1 text-center text-[10px] font-medium ${
                     h.status === "present"
-                      ? "bg-emerald-100 text-emerald-700"
+                      ? "bg-emerald-50 text-emerald-700"
                       : h.status === "absent"
-                        ? "bg-rose-100 text-rose-600"
-                        : "bg-white text-stone-400 ring-1 ring-stone-200"
+                        ? "bg-gray-100 text-gray-500"
+                        : "bg-white text-gray-400 ring-1 ring-gray-200"
                   }`}
                 >
                   <div>{formatMonthDay(h.date, year)}</div>
@@ -285,8 +285,8 @@ export function StudentDetailSheet({
         {talentAvailable ? (
           <div className="mt-4 space-y-3">
             <div>
-              <p className="mb-1.5 text-xs font-semibold text-stone-600">
-                달란트 주기 <span className="font-normal text-stone-400">(부여 + / 사용 −)</span>
+              <p className="mb-1.5 text-xs font-semibold text-gray-600">
+                달란트 주기 <span className="font-normal text-gray-400">(부여 + / 사용 −)</span>
               </p>
               <div className="grid grid-cols-5 gap-1.5">
                 {QUICK_TALENT_AMOUNTS.map((v) => {
@@ -302,11 +302,11 @@ export function StudentDetailSheet({
                       className={`rounded-lg py-2.5 text-sm font-bold transition-colors ${
                         selected
                           ? v < 0
-                            ? "bg-rose-500 text-white"
-                            : "bg-amber-500 text-white"
+                            ? "bg-rose-600 text-white"
+                            : "bg-gray-900 text-white"
                           : v < 0
-                            ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                            : "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                            ? "bg-white text-rose-600 ring-1 ring-gray-200 hover:bg-rose-50"
+                            : "bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
                       }`}
                     >
                       {v > 0 ? `+${v}` : v}
@@ -323,12 +323,12 @@ export function StudentDetailSheet({
                   setError(null);
                 }}
                 placeholder="개수 직접 입력 (예: 10, -2)"
-                className="mt-1.5 w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
               />
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-semibold text-stone-600">사유</p>
+              <p className="mb-1.5 text-xs font-semibold text-gray-600">사유</p>
               <div className="flex flex-wrap gap-1.5">
                 {TALENT_REASON_CHIPS.map((chip) => {
                   const active = reason === chip;
@@ -339,8 +339,8 @@ export function StudentDetailSheet({
                       onClick={() => setReason(active ? "" : chip)}
                       className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
-                          ? "bg-stone-900 text-white"
-                          : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                          ? "bg-gray-900 text-white"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                       }`}
                     >
                       {chip}
@@ -353,20 +353,20 @@ export function StudentDetailSheet({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="사유 직접 입력 (선택)"
-                className="mt-1.5 w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
               />
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-semibold text-stone-600">날짜</p>
+              <p className="mb-1.5 text-xs font-semibold text-gray-600">날짜</p>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
               />
               {dateOutOfYear && (
-                <p className="mt-1 text-[11px] font-medium text-amber-700">
+                <p className="mt-1 text-[11px] font-medium text-gray-600">
                   선택한 날짜는 {dateYear}년이에요. {year}년 합계에는 들어가지 않고 이전 연도 내역에 쌓여요.
                 </p>
               )}
@@ -378,13 +378,13 @@ export function StudentDetailSheet({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="w-full rounded-xl bg-amber-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-amber-700 active:scale-[0.99] disabled:opacity-60"
+              className="w-full rounded-xl bg-gray-900 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
             >
               {saving ? "저장 중…" : "저장"}
             </button>
           </div>
         ) : (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
             달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을
             만들면 여기에서 바로 달란트를 줄 수 있어요.
           </div>
@@ -396,32 +396,32 @@ export function StudentDetailSheet({
 
         {/* 추가 달란트 내역 (해당 연도) */}
         <div className="mt-4">
-          <p className="mb-1.5 text-xs font-semibold text-stone-600">
+          <p className="mb-1.5 text-xs font-semibold text-gray-600">
             추가 달란트 내역 · {year}년 ({yearLogs.length})
           </p>
           {yearLogs.length === 0 ? (
-            <p className="rounded-xl bg-stone-50 px-3 py-4 text-center text-xs text-stone-400">
+            <p className="rounded-xl bg-gray-50 px-3 py-4 text-center text-xs text-gray-400">
               {year}년에는 추가 달란트 기록이 없어요.
             </p>
           ) : (
-            <ul className="divide-y divide-stone-100 rounded-xl bg-white ring-1 ring-stone-200/60">
+            <ul className="divide-y divide-gray-100 rounded-xl bg-white border border-gray-200">
               {yearLogs.map(renderLogRow)}
             </ul>
           )}
-          <p className="mt-2 text-[11px] text-stone-400">
+          <p className="mt-2 text-[11px] text-gray-400">
             {year}년 총 달란트 = 출석 {attendanceTalent} + 추가 {formatSignedAmount(extraTalent)} ={" "}
             {totalTalent}
           </p>
 
           {pastLogs.length > 0 && (
-            <details className="mt-3 rounded-xl bg-stone-50 ring-1 ring-stone-200/60">
-              <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-stone-500">
+            <details className="mt-3 rounded-xl bg-gray-50 border border-gray-200">
+              <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-gray-500">
                 이전 연도 내역 ({pastLogs.length}건 · 합계 {formatSignedAmount(pastExtraTalent)})
               </summary>
-              <ul className="divide-y divide-stone-100 rounded-b-xl bg-white">
+              <ul className="divide-y divide-gray-100 rounded-b-xl bg-white">
                 {pastLogs.map(renderLogRow)}
               </ul>
-              <p className="px-3 py-2 text-[11px] text-stone-400">
+              <p className="px-3 py-2 text-[11px] text-gray-400">
                 이전 연도 기록은 {year}년 달란트 잔액에 포함되지 않아요.
               </p>
             </details>

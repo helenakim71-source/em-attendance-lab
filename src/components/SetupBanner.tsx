@@ -2,27 +2,27 @@ import Link from "next/link";
 
 export function SetupBanner() {
   return (
-    <div className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      <p className="font-semibold">Setup required</p>
-      <ol className="mt-2 list-decimal space-y-1 pl-4 text-amber-800">
+    <div className="mx-4 mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+      <p className="font-semibold text-gray-900">설정이 필요해요</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-4 text-gray-600">
         <li>
-          Add your <code className="rounded bg-amber-100 px-1">anon key</code> to{" "}
-          <code className="rounded bg-amber-100 px-1">.env.local</code> (Supabase →
-          Settings → API)
+          <code className="rounded border border-gray-200 bg-white px-1">.env.local</code>에{" "}
+          <code className="rounded border border-gray-200 bg-white px-1">anon key</code>를 넣어 주세요
+          (Supabase → Settings → API)
         </li>
         <li>
-          Run{" "}
-          <code className="rounded bg-amber-100 px-1">supabase/schema.sql</code> in
-          the SQL Editor
+          SQL Editor에서{" "}
+          <code className="rounded border border-gray-200 bg-white px-1">supabase/schema.sql</code>을
+          실행해 주세요
         </li>
       </ol>
       <Link
         href="https://supabase.com/dashboard/project/wiwuatjbilylliinzruq/settings/api"
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-3 inline-block font-medium text-amber-700 underline"
+        className="mt-3 inline-block font-medium text-gray-900 underline underline-offset-2"
       >
-        Open Supabase API settings →
+        Supabase API 설정 열기 →
       </Link>
     </div>
   );

@@ -14,22 +14,16 @@ export function getSundayDate(date = new Date()): string {
   return toDateStr(kst);
 }
 
+const KO_WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
 export function formatWeekLabel(dateStr: string): string {
-  return new Date(dateStr + "T12:00:00").toLocaleDateString("en-US", {
-    weekday: "short",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const d = new Date(dateStr + "T12:00:00");
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${KO_WEEKDAYS[d.getDay()]})`;
 }
 
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr + "T12:00:00").toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-  });
+  const d = new Date(dateStr + "T12:00:00");
+  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. (${KO_WEEKDAYS[d.getDay()]})`;
 }
 
 export function formatCurrency(amount: number): string {

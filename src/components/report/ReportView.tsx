@@ -47,7 +47,7 @@ export function ReportView({
   return (
     <div className="space-y-3">
       {/* 연도 선택 칩 (2026 · 2027) — 출석률·달란트·헌금·엑셀 모두 이 연도 기준 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-stone-200/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
         <YearSwitcher
           years={years}
           selectedYear={data.year}
@@ -55,7 +55,7 @@ export function ReportView({
           basePath="/report"
           ariaLabel="리포트 연도 선택"
         />
-        <span className="ml-auto text-[11px] font-medium text-stone-400">
+        <span className="ml-auto text-[11px] font-medium text-gray-400">
           {data.year === currentYear ? `현재 연도 (${currentYear})` : `현재 연도는 ${currentYear}년`}
         </span>
       </div>
@@ -64,19 +64,19 @@ export function ReportView({
       <NewFriendBadges summary={data.newFriends} />
 
       {/* 상단: 리포트 소개 + 원클릭 엑셀 다운로드 */}
-      <div className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 p-4 text-white shadow-lg shadow-amber-200/40">
-        <p className="text-xs font-medium text-amber-100">
+      <div className="rounded-2xl border border-gray-200 bg-white p-4">
+        <p className="text-xs font-medium text-gray-500">
           {data.year}년 · 기준일 {data.generatedAt}
         </p>
-        <h2 className="mt-0.5 text-lg font-bold">EM 어린이부서 리포트</h2>
-        <p className="mt-1 text-xs text-amber-100/90">
-          학년별·담임별 명단, 출석률, 헌금 집계를 한눈에 보고 엑셀(.xlsx)로 내려받으세요.
+        <h2 className="mt-0.5 text-lg font-bold text-gray-900">EM 어린이부서 리포트</h2>
+        <p className="mt-1 text-xs leading-relaxed text-gray-500">
+          학년별·담임별 명단, 출석률, 헌금 집계를 한눈에 보고 엑셀로 내려받으세요.
         </p>
         <button
           type="button"
           onClick={handleExport}
           disabled={busy}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-bold text-amber-700 shadow-sm transition-colors hover:bg-amber-50 active:scale-[0.99] disabled:opacity-70"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
         >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
             <path
@@ -85,15 +85,15 @@ export function ReportView({
               d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
             />
           </svg>
-          {busy ? "엑셀 만드는 중…" : "엑셀 다운로드 (.xlsx)"}
+          {busy ? "엑셀 만드는 중…" : "엑셀 다운로드"}
         </button>
         {exportMsg && (
-          <p className="mt-1.5 text-center text-[11px] text-white/90">{exportMsg}</p>
+          <p className="mt-1.5 text-center text-[11px] text-gray-500">{exportMsg}</p>
         )}
       </div>
 
       {/* 3개 탭 */}
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200/70 p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -101,8 +101,8 @@ export function ReportView({
             onClick={() => setTab(t.key)}
             className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
               tab === t.key
-                ? "bg-white text-amber-700 shadow-sm"
-                : "text-stone-500 hover:text-stone-700"
+                ? "bg-white text-gray-900 shadow-sm ring-1 ring-gray-200"
+                : "text-gray-500 hover:text-gray-900"
             }`}
           >
             {t.label}
@@ -111,7 +111,7 @@ export function ReportView({
       </div>
 
       {!data.talentAvailable && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+        <p className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] text-gray-600">
           talent_logs 테이블이 아직 없어 달란트는 0으로 표시돼요. Supabase에 테이블을
           만들면 자동으로 반영돼요.
         </p>
