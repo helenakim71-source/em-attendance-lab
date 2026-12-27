@@ -227,6 +227,7 @@ export function AttendanceSheet({
   );
   const [orderedStudents, setOrderedStudents] = useState<Student[]>(students);
   const [weekList, setWeekList] = useState<string[]>(weeks);
+  const [yearStatus, setYearStatus] = useState(statusByStudent);
   const [talentLogs, setTalentLogs] = useState<TalentLog[]>(initialTalentLogs);
   const [sheetStudentId, setSheetStudentId] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -247,13 +248,9 @@ export function AttendanceSheet({
     setMessage(null);
   }
 
-  /** 이 학생의 연도별 주일 상태 (이번 주 선택값 포함 → 출석률이 바로 반영) */
+  /** 이 학생의 연도별 주일 상태 (저장된 기록 기준 — 저장한 주는 저장 직후 반영) */
   function statusMapFor(studentId: string): Record<string, AttendanceStatus> {
-    const map = { ...(statusByStudent[studentId] ?? {}) };
-    if (weekList.includes(weekDate)) {
-      map[weekDate] = statuses[studentId] ?? DEFAULT_STATUS;
-    }
-    return map;
+    return yearStatus[studentId] ?? {};
   }
 
   function statFor(student: Student): StudentStat {
@@ -362,8 +359,15 @@ export function AttendanceSheet({
       }));
       const result = await saveAttendance(groupId, weekDate, records);
       setMessage(result.ok ? "Saved!" : result.error ?? "Save failed");
-      // 이번 주가 올해 첫 기록이면 출석률 분모에 바로 반영
       if (result.ok) {
+        // 저장한 주의 출석을 연간 통계에 바로 반영 (이번 주가 올해 첫 기록이면 분모에도 추가)
+        setYearStatus((prev) => {
+          const next = { ...prev };
+          orderedStudents.forEach((s) => {
+            next[s.id] = { ...(next[s.id] ?? {}), [weekDate]: statuses[s.id] ?? DEFAULT_STATUS };
+          });
+          return next;
+        });
         setWeekList((prev) =>
           prev.includes(weekDate) ? prev : [...prev, weekDate].sort((a, b) => b.localeCompare(a))
         );
