@@ -8,20 +8,12 @@ import type { SundayDuty } from "@/lib/types";
 type DutyForm = {
   openingPrayer: string;
   offeringPrayer: string;
-  praiseLead: string;
-  praiseSong: string;
-  activityLead: string;
-  note: string;
 };
 
 function toForm(duty?: SundayDuty | null): DutyForm {
   return {
     openingPrayer: duty?.openingPrayer ?? "",
     offeringPrayer: duty?.offeringPrayer ?? "",
-    praiseLead: duty?.praiseLead ?? "",
-    praiseSong: duty?.praiseSong ?? "",
-    activityLead: duty?.activityLead ?? "",
-    note: duty?.note ?? "",
   };
 }
 
@@ -47,8 +39,8 @@ function DutyRow({ label, children }: { label: string; children: React.ReactNode
 }
 
 /**
- * 주일 기도·찬양·액티비티 담당판 (/notice 상단 카드).
- * 이번 주일 · 다음 주일의 오프닝 기도 · 헌금 기도 · 경건회 찬양 · 액티비티를 보여 주고
+ * 주일 담당판 (/notice 상단 카드).
+ * 이번 주일 · 다음 주일의 오프닝 기도 · 헌금 기도를 보여 주고
  * 간단 수정 폼(전주 복사 버튼 포함)으로 바로 고칠 수 있어요.
  */
 export function SundayDutyBoard({
@@ -94,9 +86,7 @@ export function SundayDutyBoard({
     const prevDuty = duties[prev];
     const hasPrev = Boolean(
       prevDuty &&
-        [prevDuty.openingPrayer, prevDuty.offeringPrayer, prevDuty.praiseLead, prevDuty.praiseSong, prevDuty.activityLead, prevDuty.note].some(
-          (v) => !isBlank(v)
-        )
+        [prevDuty.openingPrayer, prevDuty.offeringPrayer].some((v) => !isBlank(v))
     );
     if (!hasPrev) {
       setCopyNotice(`${formatMonthDay(prev)} 전주 기록이 없어요. 직접 입력해 주세요.`);
@@ -126,9 +116,9 @@ export function SundayDutyBoard({
   if (!available) {
     return (
       <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-800">
-        주일 기도·찬양 담당판이 아직 준비되지 않았어요. Supabase SQL Editor에서{" "}
+        주일 담당판이 아직 준비되지 않았어요. Supabase SQL Editor에서{" "}
         <code className="rounded bg-white px-1 py-0.5 text-[11px]">sunday_duties</code> 테이블을 만들면
-        이곳에 이번 주일·다음 주일의 오프닝 기도 · 헌금 기도 · 경건회 찬양 · 액티비티가 표시돼요.
+        이곳에 이번 주일·다음 주일의 오프닝 기도 · 헌금 기도가 표시돼요.
       </div>
     );
   }
@@ -137,18 +127,15 @@ export function SundayDutyBoard({
     <section className="mb-4 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-stone-700">주일 담당판</h2>
-        <span className="text-[10px] text-stone-400">오프닝 기도 · 헌금 기도 · 경건회 찬양 · 액티비티</span>
+        <span className="text-[10px] text-stone-400">오프닝 기도 · 헌금 기도</span>
       </div>
 
       {weeks.map(({ key, label }) => {
         const duty = duties[key];
         const isEditing = editingWeek === key;
-        const praiseEmpty = isBlank(duty?.praiseLead) && isBlank(duty?.praiseSong);
         const unassignedCount = [
           isBlank(duty?.openingPrayer),
           isBlank(duty?.offeringPrayer),
-          praiseEmpty,
-          isBlank(duty?.activityLead),
         ].filter(Boolean).length;
 
         return (
@@ -211,51 +198,6 @@ export function SundayDutyBoard({
                     className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-stone-500">
-                    경건회 찬양
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      value={form.praiseLead}
-                      onChange={(e) => setForm((f) => ({ ...f, praiseLead: e.target.value }))}
-                      placeholder="인도 (예: 김지은 선생님)"
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
-                    />
-                    <input
-                      type="text"
-                      value={form.praiseSong}
-                      onChange={(e) => setForm((f) => ({ ...f, praiseSong: e.target.value }))}
-                      placeholder="찬양곡 (예: 주 은혜임을)"
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-stone-500">
-                    액티비티
-                  </label>
-                  <input
-                    type="text"
-                    value={form.activityLead}
-                    onChange={(e) => setForm((f) => ({ ...f, activityLead: e.target.value }))}
-                    placeholder="예: 양수미 선생님 / From..To.. 게임"
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-stone-500">
-                    비고 (선택)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.note}
-                    onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                    placeholder="예: 영수쌤 이번 주일 결석 → 헌금 기도 목사님 대신"
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
-                  />
-                </div>
 
                 {copyNotice && (
                   <p className="text-[11px] font-medium text-sky-700">{copyNotice}</p>
@@ -295,26 +237,6 @@ export function SundayDutyBoard({
                 <DutyRow label="헌금 기도">
                   {isBlank(duty?.offeringPrayer) ? <UnassignedBadge /> : duty?.offeringPrayer}
                 </DutyRow>
-                <DutyRow label="경건회 찬양">
-                  {praiseEmpty ? (
-                    <UnassignedBadge />
-                  ) : (
-                    [
-                      duty?.praiseLead?.trim() || null,
-                      duty?.praiseSong?.trim() ? `찬양곡 ${duty?.praiseSong?.trim()}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  )}
-                </DutyRow>
-                <DutyRow label="액티비티">
-                  {isBlank(duty?.activityLead) ? <UnassignedBadge /> : duty?.activityLead}
-                </DutyRow>
-                {!isBlank(duty?.note) && (
-                  <DutyRow label="비고">
-                    <span className="text-stone-500">{duty?.note}</span>
-                  </DutyRow>
-                )}
               </div>
             )}
           </div>

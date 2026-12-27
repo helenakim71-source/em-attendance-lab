@@ -81,9 +81,11 @@ export function GradeReport({ data }: { data: ReportData }) {
       </TableShell>
 
       <p className="px-1 text-[11px] leading-relaxed text-stone-400">
-        ※ 출석률 = 첫 방문일 이후 기록된 주일 중 출석 비율 · 달란트 = 출석 1회당 1개 + 추가
-        달란트. Grade 7 · Alumni · Teachers · New 반은 제외했어요. 단기 방문·1회 체험 학생은
-        정규 명단과 평균에서 빠지고 출석률 탭에서 배지와 함께 볼 수 있어요.
+        ※ 학년은 2027학년 기준 DB 값을 {data.year}년 기준으로 보정해 표시해요 (연도가 1씩
+        바뀔 때마다 ±1학년 · 1학년 → Kinder · K → 미취학 · 10+는 그대로). 출석률 = 첫 방문일
+        이후 기록된 주일 중 출석 비율 · 달란트 = 출석 1회당 1개 + 추가 달란트. Alumni ·
+        Teachers · New 반과 1~6학년 밖 학생은 제외했어요. 단기 방문·1회 체험 학생은 정규
+        명단과 평균에서 빠지고 출석률 탭에서 배지와 함께 볼 수 있어요.
       </p>
     </div>
   );

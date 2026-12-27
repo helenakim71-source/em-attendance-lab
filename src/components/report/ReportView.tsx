@@ -5,14 +5,12 @@ import type { ReportData } from "@/lib/report";
 import { YearSwitcher } from "@/components/YearSwitcher";
 import { NewFriendBadges } from "@/components/NewFriendBadges";
 import { GradeReport } from "./GradeReport";
-import { GroupReport } from "./GroupReport";
-import { RateReport } from "./RateReport";
+import { GroupRateReport } from "./GroupRateReport";
 import { OfferingReportView } from "./OfferingReportView";
 
 const TABS = [
   { key: "grade", label: "학년별 정리" },
-  { key: "group", label: "담임별 정리" },
-  { key: "rate", label: "출석률" },
+  { key: "groupRate", label: "담임별·출석률" },
   { key: "offering", label: "헌금 집계" },
 ] as const;
 
@@ -94,8 +92,8 @@ export function ReportView({
         )}
       </div>
 
-      {/* 4개 탭 */}
-      <div className="grid grid-cols-4 gap-1 rounded-xl bg-stone-200/70 p-1">
+      {/* 3개 탭 */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200/70 p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -120,8 +118,7 @@ export function ReportView({
       )}
 
       {tab === "grade" && <GradeReport data={data} />}
-      {tab === "group" && <GroupReport data={data} />}
-      {tab === "rate" && <RateReport data={data} />}
+      {tab === "groupRate" && <GroupRateReport data={data} />}
       {tab === "offering" && <OfferingReportView data={data} />}
     </div>
   );

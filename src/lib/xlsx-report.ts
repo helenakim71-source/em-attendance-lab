@@ -1,15 +1,14 @@
 import * as XLSX from "xlsx";
 import { formatRate } from "./attendance";
-import { groupTeacherLabel } from "./groups";
+import { groupTeacherLabel, isRegularGroup } from "./groups";
 import {
-  buildAcademicGroupSummary,
   buildGradeSummary,
   buildRateGroupSummary,
+  buildRegularRateOverall,
   filterForAverage,
   isIncludedInAcademicReport,
   offeringAverages,
   sortByGrade,
-  sortByGroup,
   sortByRateDesc,
   type ReportData,
   type ReportStudentRow,
@@ -56,7 +55,7 @@ function buildGradeSheet(data: ReportData): XLSX.WorkSheet {
   const aoa: Cell[][] = [
     [`EM 어린이부서 학년별 정리 (${data.year}년 · 1~6학년) — 데이터 기준일 ${data.generatedAt}`],
     [
-      `총 ${rows.length}명 · 정규 A~E + 방문 G · 단기·1회 방문 제외 · Grade 7·Alumni·Teachers·New 제외 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 달란트 = 출석 달란트 + 추가 달란트`,
+      `총 ${rows.length}명 · 정규 A~E + 방문 G · 단기·1회 방문 제외 · Alumni·Teachers·New 반과 1~6학년 밖 제외 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 달란트 = 출석 달란트 + 추가 달란트`,
     ],
     [],
     ["학년", "이름", "반/담임", "첫 방문일", "출석률", "달란트"],
@@ -85,56 +84,32 @@ function buildGradeSheet(data: ReportData): XLSX.WorkSheet {
   ]);
 }
 
-/** 시트 2: 담임별 정리 */
-function buildGroupSheet(data: ReportData): XLSX.WorkSheet {
-  const rows = sortByGroup(data.students.filter(isIncludedInAcademicReport));
-  const summary = buildAcademicGroupSummary(data.students);
+/** 시트 2: 담임별·출석률 (정규 반 A~E만) */
+function buildGroupRateSheet(data: ReportData): XLSX.WorkSheet {
+  const regularStudents = data.students.filter((s) => isRegularGroup(s.groupId));
+  // 정규 반 평균은 단기 방문·1회 체험을 뺀 목록으로 계산 (화면 기본값과 동일)
+  const counted = filterForAverage(regularStudents);
+  const summary = buildRateGroupSummary(counted);
+  const overall = buildRegularRateOverall(counted);
+  const rows = sortByRateDesc(regularStudents);
+  const today = data.generatedAt;
 
   const aoa: Cell[][] = [
-    [`EM 어린이부서 담임별 정리 (${data.year}년 · 1~6학년) — 데이터 기준일 ${data.generatedAt}`],
+    [`EM 어린이부서 담임별·출석률 (${data.year}년 · 정규 반 A~E) — 데이터 기준일 ${data.generatedAt}`],
     [
-      `총 ${rows.length}명 · 반별(A~E + G 방문) → 학년 → 이름 순 · 단기·1회 방문 제외 · 출석률 = 첫 방문일 이후 기록 주수 기준`,
+      `정규 반 A~E만 집계 · G반(방문)·H반(Alumni)·N반(신규) 제외 · 정규 반 평균은 단기·1회 방문 제외 · 출석률 = 출석 ÷ 분모(첫 방문일 이후 기록 주수, ${data.year}년 기록 주수 ${data.weeks.length}주) · 분모 0주는 '-' · 달란트 = 출석 달란트 + 추가 달란트 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정 · 비고 = 방문 배지 + 메모`,
     ],
     [],
-    ["반/담임", "학년", "이름", "첫 방문일", "출석률", "달란트"],
-    ...rows.map((r) => [
-      groupTeacherLabel(r.groupId, r.teacher),
-      r.gradeLabel,
-      r.displayName,
-      r.firstVisitDate ?? "-",
-      rateWithCount(r),
-      r.totalTalent,
-    ]),
-    [],
-    ["반별 요약"],
-    ["반/담임", "인원", "평균 출석률", "달란트 합계"],
+    ["1. 정규 반 평균 출석률 (A~E)"],
+    ["반/담임", "인원", "평균 출석률"],
+    ["전체 평균", overall.count, overall.avgPct === null ? "-" : `${overall.avgPct}%`],
     ...summary.map((g) => [
       g.teacher ? `${g.short} / ${g.teacher}` : g.short,
       g.count,
       g.avgPct === null ? "-" : `${g.avgPct}%`,
-      g.totalTalent,
     ]),
-  ];
-
-  return makeSheet(aoa, [28, 10, 18, 13, 14, 10], [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
-  ]);
-}
-
-/** 시트 3: 출석률 */
-function buildRateSheet(data: ReportData): XLSX.WorkSheet {
-  const rows = sortByRateDesc(data.students);
-  // 그룹별 평균 출석률은 단기 방문·1회 체험을 뺀 목록으로 계산 (화면 기본값과 동일)
-  const summary = buildRateGroupSummary(filterForAverage(data.students));
-  const today = data.generatedAt;
-
-  const aoa: Cell[][] = [
-    [`EM 어린이부서 출석률 (${data.year}년 · 활성 학생 ${rows.length}명) — 데이터 기준일 ${data.generatedAt}`],
-    [
-      `출석률 = 출석 ÷ 분모(첫 방문일 이후 기록 주수, ${data.year}년 기록 주수 ${data.weeks.length}주) · 분모 0주는 '-' · 출석 달란트 = 출석 1회 × 1 · 총 달란트 = 출석 달란트 + 추가 달란트 · 비고 = 방문 배지 + 메모 · 그룹별 평균은 단기·1회 방문 제외`,
-    ],
     [],
+    ["2. 학생별 출석률 (정규 반 A~E)"],
     [
       "순위",
       "이름",
@@ -167,14 +142,6 @@ function buildRateSheet(data: ReportData): XLSX.WorkSheet {
       r.totalTalent,
       formatVisitInfoText(r.visitType, r.visitEndDate, r.note, today) || "-",
     ]),
-    [],
-    ["그룹별 평균 출석률 (단기·1회 방문 제외)"],
-    ["반/담임", "인원", "평균 출석률"],
-    ...summary.map((g) => [
-      g.teacher ? `${g.short} / ${g.teacher}` : g.short,
-      g.count,
-      g.avgPct === null ? "-" : `${g.avgPct}%`,
-    ]),
   ];
 
   return makeSheet(
@@ -183,11 +150,12 @@ function buildRateSheet(data: ReportData): XLSX.WorkSheet {
     [
       { s: { r: 0, c: 0 }, e: { r: 0, c: 13 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 13 } },
-    ]
+    ],
+    true
   );
 }
 
-/** 시트 4: 헌금 집계 */
+/** 시트 3: 헌금 집계 */
 function buildOfferingSheet(data: ReportData): XLSX.WorkSheet {
   const offering = data.offering;
   const averages = offeringAverages(offering);
@@ -270,13 +238,12 @@ function buildOfferingSheet(data: ReportData): XLSX.WorkSheet {
 export function buildReportWorkbook(data: ReportData): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, buildGradeSheet(data), "학년별 정리");
-  XLSX.utils.book_append_sheet(wb, buildGroupSheet(data), "담임별 정리");
-  XLSX.utils.book_append_sheet(wb, buildRateSheet(data), "출석률");
+  XLSX.utils.book_append_sheet(wb, buildGroupRateSheet(data), "담임별·출석률");
   XLSX.utils.book_append_sheet(wb, buildOfferingSheet(data), "헌금 집계");
   return wb;
 }
 
-/** 브라우저에서 실시간 데이터로 4개 시트 .xlsx 파일을 만들어 내려받아요 */
+/** 브라우저에서 실시간 데이터로 3개 시트 .xlsx 파일을 만들어 내려받아요 */
 export async function downloadReportWorkbook(data: ReportData): Promise<void> {
   const wb = buildReportWorkbook(data);
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;

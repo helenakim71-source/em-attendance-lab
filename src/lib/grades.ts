@@ -61,6 +61,42 @@ export function gradeNumber(raw: string | null | undefined): number | null {
   return index >= 0 ? index : null;
 }
 
+/** DB students.grade는 2027학년도 기준 학년. 연도별 리포트 표시는 이 기준 연도와의 차이로 보정한다 */
+export const BASE_GRADE_YEAR = 2027;
+
+/**
+ * 보고 있는 연도(year) 기준 학년 숫자 = numericGrade + (year - 2027).
+ * K=0, 1st=1 ... 9th=9, 10+=10(원래 값 유지), 취학 전은 음수. 못 알아보면 null.
+ */
+export function gradeNumberForYear(
+  raw: string | null | undefined,
+  year: number
+): number | null {
+  const n = gradeNumber(raw);
+  if (n === null) return null;
+  // 10+ 는 상한 버킷이라 실제 학년을 알 수 없으므로 보정하지 않고 그대로 둔다
+  if (n >= 10) return 10;
+  const adjusted = n + (year - BASE_GRADE_YEAR);
+  return adjusted >= 10 ? 10 : adjusted;
+}
+
+/**
+ * 보고 있는 연도 기준 한국어 학년 이름.
+ * 2027 기준 그대로 · 2026은 1학년씩 내림 (1st → "Kinder", K → "미취학", 7th → "6학년").
+ * 10+ → "10학년 이상" · 못 알아보면 ""
+ */
+export function koreanGradeLabelForYear(
+  raw: string | null | undefined,
+  year: number
+): string {
+  const n = gradeNumberForYear(raw, year);
+  if (n === null) return "";
+  if (n < 0) return "미취학";
+  if (n === 0) return "Kinder";
+  if (n >= 10) return "10학년 이상";
+  return `${n}학년`;
+}
+
 /** 리포트용 한국어 학년 이름: 1st → "1학년", K → "Kinder", 10+ → "10학년+" */
 export function koreanGradeLabel(raw: string | null | undefined): string {
   const n = gradeNumber(raw);

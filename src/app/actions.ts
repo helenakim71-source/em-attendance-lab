@@ -610,16 +610,13 @@ export async function updateStudentBandInvited(
   return { ok: true, bandInvitedAt: normalized };
 }
 
-/** 주일 기도·찬양·액티비티 담당판 저장 (주일 1개 = 1행 upsert) */
+/** 주일 담당판 저장 (주일 1개 = 1행 upsert). 담당판은 오프닝 기도·헌금 기도 2개만 다루고,
+ * 기존 praise_*·activity_lead·note 컬럼은 스키마 그대로 두며 건드리지 않는다. */
 export async function saveSundayDuty(
   weekDate: string,
   duty: {
     openingPrayer?: string;
     offeringPrayer?: string;
-    praiseLead?: string;
-    praiseSong?: string;
-    activityLead?: string;
-    note?: string;
   }
 ): Promise<{ ok: boolean; error?: string; duty?: SundayDuty }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
@@ -631,10 +628,6 @@ export async function saveSundayDuty(
     week_date: weekDate,
     opening_prayer: clean(duty.openingPrayer),
     offering_prayer: clean(duty.offeringPrayer),
-    praise_lead: clean(duty.praiseLead),
-    praise_song: clean(duty.praiseSong),
-    activity_lead: clean(duty.activityLead),
-    note: clean(duty.note),
     updated_at: new Date().toISOString(),
   };
   const supabase = getSupabase();
@@ -655,10 +648,10 @@ export async function saveSundayDuty(
       weekDate,
       openingPrayer: row.opening_prayer,
       offeringPrayer: row.offering_prayer,
-      praiseLead: row.praise_lead,
-      praiseSong: row.praise_song,
-      activityLead: row.activity_lead,
-      note: row.note,
+      praiseLead: null,
+      praiseSong: null,
+      activityLead: null,
+      note: null,
     },
   };
 }

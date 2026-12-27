@@ -1078,7 +1078,8 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     );
     const extraTalent = sumTalentLogs(studentLogs, year);
     const attendanceTalent = stat.presentCount;
-    const gl = gradeValueAndLabel(s.grade ?? null);
+    // DB students.grade는 2027 기준이므로 보고 있는 연도(year) 기준으로 보정해 표시한다 (DB 원본은 그대로)
+    const gl = gradeValueAndLabel(s.grade ?? null, year);
     const history: AttendanceDay[] = stat.history.map((h) => ({
       date: h.date,
       status: h.status as AttendanceDayStatus,

@@ -1,8 +1,19 @@
 import type { TalentLog, VisitType } from "./types";
 import type { AttendanceDay } from "./attendance";
 import { averageRate } from "./attendance";
-import { gradeNumber, isElementaryGrade, koreanGradeLabel, normalizeGrade } from "./grades";
-import { ACADEMIC_GROUP_IDS, groupOrderIndex, groupShortLabel } from "./groups";
+import {
+  BASE_GRADE_YEAR,
+  gradeNumberForYear,
+  koreanGradeLabelForYear,
+  normalizeGrade,
+} from "./grades";
+import {
+  ACADEMIC_GROUP_IDS,
+  REGULAR_GROUP_IDS,
+  groupOrderIndex,
+  groupShortLabel,
+  isRegularGroup,
+} from "./groups";
 import { isExcludedFromAverage } from "./visitors";
 
 /** /report 4개 탭과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
@@ -18,9 +29,9 @@ export interface ReportStudentRow {
   teacher: string | null;
   gradeRaw: string | null;
   gradeValue: string | null;
-  /** K=0, 1st=1 ... 9th=9, 10+=10, 못 알아보면 null */
+  /** 보고 있는 연도(year) 기준 보정된 학년 숫자 (DB 2027 기준 + (year-2027)). K=0, 1st=1 ... 9th=9, 10+=10, 취학 전은 음수, 못 알아보면 null */
   gradeNumber: number | null;
-  /** "2학년" / "Kinder" / "10학년 이상" / "" */
+  /** 보고 있는 연도 기준 학년 이름: "2학년" / "Kinder" / "미취학" / "10학년 이상" / "" */
   gradeLabel: string;
   firstVisitDate: string | null;
   /** 방문 유형 (one_time · short_term · pending · null=정규) */
@@ -150,13 +161,16 @@ export function buildYearOptions(
 }
 
 /**
- * 학년별·담임별 정리 대상: A~E 정규반 + G 방문반의 1~6학년만.
+ * 학년별·담임별 정리 대상: A~E 정규반 + G 방문반의 보고 연도 기준 1~6학년만.
  * 단, 1회 체험(one_time)·단기 방문(short_term) 학생은 정규 명단·평균 계산에서 자동 제외.
  */
 export function isIncludedInAcademicReport(row: ReportStudentRow): boolean {
+  const grade = row.gradeNumber;
   return (
     (ACADEMIC_GROUP_IDS as readonly string[]).includes(row.groupId) &&
-    isElementaryGrade(row.gradeRaw) &&
+    grade !== null &&
+    grade >= 1 &&
+    grade <= 6 &&
     !isExcludedFromAverage(row.visitType)
   );
 }
@@ -185,11 +199,6 @@ export function sortByGrade(rows: ReportStudentRow[]): ReportStudentRow[] {
   return [...rows].sort((a, b) => compareGrade(a, b) || compareGroup(a, b) || compareName(a, b));
 }
 
-/** 반 → 학년 → 이름 순 */
-export function sortByGroup(rows: ReportStudentRow[]): ReportStudentRow[] {
-  return [...rows].sort((a, b) => compareGroup(a, b) || compareGrade(a, b) || compareName(a, b));
-}
-
 export interface GradeSummaryRow {
   grade: number;
   label: string;
@@ -213,31 +222,6 @@ export function buildGradeSummary(students: ReportStudentRow[]): GradeSummaryRow
   });
 }
 
-export interface GroupReportSummaryRow {
-  groupId: string;
-  short: string;
-  teacher: string | null;
-  count: number;
-  avgPct: number | null;
-  totalTalent: number;
-}
-
-/** 담임별 요약 (A~E + G 방문반, 1~6학년 대상 기준) */
-export function buildAcademicGroupSummary(students: ReportStudentRow[]): GroupReportSummaryRow[] {
-  const included = students.filter(isIncludedInAcademicReport);
-  return ACADEMIC_GROUP_IDS.map((groupId) => {
-    const rows = included.filter((s) => s.groupId === groupId);
-    return {
-      groupId,
-      short: groupShortLabel(groupId),
-      teacher: rows[0]?.teacher ?? null,
-      count: rows.length,
-      avgPct: averageRate(rows.map((r) => r.percentage)),
-      totalTalent: rows.reduce((sum, r) => sum + r.totalTalent, 0),
-    };
-  });
-}
-
 export interface RateGroupSummaryRow {
   groupId: string;
   short: string;
@@ -246,13 +230,11 @@ export interface RateGroupSummaryRow {
   avgPct: number | null;
 }
 
-/** 출석률 탭 그룹별 평균 요약 (활성 학생이 있는 반: A~E, G, H ...) */
+/** 출석률 요약 카드 — 정규 반(A~E)만. G반(방문)·H반(Alumni)·N반(신규)은 제외하고, 학생이 없어도 A~E 5개를 항상 같은 순서로 돌려준다 */
 export function buildRateGroupSummary(students: ReportStudentRow[]): RateGroupSummaryRow[] {
-  const groupIds = Array.from(new Set(students.map((s) => s.groupId))).sort(
-    (a, b) => groupOrderIndex(a) - groupOrderIndex(b)
-  );
-  return groupIds.map((groupId) => {
-    const rows = students.filter((s) => s.groupId === groupId);
+  const regular = students.filter((s) => isRegularGroup(s.groupId));
+  return REGULAR_GROUP_IDS.map((groupId) => {
+    const rows = regular.filter((s) => s.groupId === groupId);
     return {
       groupId,
       short: groupShortLabel(groupId),
@@ -261,6 +243,20 @@ export function buildRateGroupSummary(students: ReportStudentRow[]): RateGroupSu
       avgPct: averageRate(rows.map((r) => r.percentage)),
     };
   });
+}
+
+export interface RateOverallSummary {
+  avgPct: number | null;
+  count: number;
+}
+
+/** 출석률 전체 평균 — 정규 반(A~E)만 계산 (G·H 등 비정규 반 제외) */
+export function buildRegularRateOverall(students: ReportStudentRow[]): RateOverallSummary {
+  const regular = students.filter((s) => isRegularGroup(s.groupId));
+  return {
+    avgPct: averageRate(regular.map((r) => r.percentage)),
+    count: regular.length,
+  };
 }
 
 export type RateSortKey = "rateDesc" | "rateAsc" | "name" | "talent";
@@ -332,15 +328,18 @@ export function sortByRateDesc(students: ReportStudentRow[]): ReportStudentRow[]
   return filterAndSortRateRows(students, { sort: "rateDesc" });
 }
 
-export function gradeValueAndLabel(gradeRaw: string | null): {
+export function gradeValueAndLabel(
+  gradeRaw: string | null,
+  year: number = BASE_GRADE_YEAR
+): {
   gradeValue: string | null;
   gradeNumber: number | null;
   gradeLabel: string;
 } {
   return {
     gradeValue: normalizeGrade(gradeRaw),
-    gradeNumber: gradeNumber(gradeRaw),
-    gradeLabel: koreanGradeLabel(gradeRaw),
+    gradeNumber: gradeNumberForYear(gradeRaw, year),
+    gradeLabel: koreanGradeLabelForYear(gradeRaw, year),
   };
 }
 
