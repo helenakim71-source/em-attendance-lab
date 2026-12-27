@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ReportData } from "@/lib/report";
 import { YearSwitcher } from "@/components/YearSwitcher";
+import { NewFriendBadges } from "@/components/NewFriendBadges";
 import { GradeReport } from "./GradeReport";
 import { GroupReport } from "./GroupReport";
 import { RateReport } from "./RateReport";
@@ -60,6 +61,9 @@ export function ReportView({
           {data.year === currentYear ? `현재 연도 (${currentYear})` : `현재 연도는 ${currentYear}년`}
         </span>
       </div>
+
+      {/* 새친구 체크리스트 배지 — 연락처 없음 / 밴드 미초대 (누르면 해당 목록) */}
+      <NewFriendBadges summary={data.newFriends} />
 
       {/* 상단: 리포트 소개 + 원클릭 엑셀 다운로드 */}
       <div className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 p-4 text-white shadow-lg shadow-amber-200/40">

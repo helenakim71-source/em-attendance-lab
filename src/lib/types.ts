@@ -32,6 +32,8 @@ export interface Student {
   visitEndDate: string | null;
   /** 자유 메모 (예: "미국에서 2주 방문 · 이름 확인 필요") */
   note: string | null;
+  /** 새친구 체크리스트: 밴드 초대일 (YYYY-MM-DD, null = 미초대) */
+  bandInvitedAt: string | null;
 }
 
 export interface TalentLog {
@@ -59,4 +61,15 @@ export interface Notice {
   title: string;
   description: string | null;
   type: "event" | "announcement" | "holiday";
+}
+
+/** 주일 기도·찬양·액티비티 담당판 (sunday_duties 1행 = 주일 1개) */
+export interface SundayDuty {
+  weekDate: string;
+  openingPrayer: string | null;
+  offeringPrayer: string | null;
+  praiseLead: string | null;
+  praiseSong: string | null;
+  activityLead: string | null;
+  note: string | null;
 }

@@ -5,7 +5,9 @@ import { addTalentLog, deleteTalentLog } from "@/app/actions";
 import { formatMonthDay } from "@/lib/dates";
 import { formatStudentDisplayName } from "@/lib/display-name";
 import { gradeLabel } from "@/lib/grades";
+import { isVisitorGroup } from "@/lib/groups";
 import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
+import { NewFriendChecklist } from "@/components/NewFriendChecklist";
 import {
   QUICK_TALENT_AMOUNTS,
   TALENT_REASON_CHIPS,
@@ -29,6 +31,7 @@ export function StudentDetailSheet({
   onClose,
   onLogAdded,
   onLogDeleted,
+  onBandInvitedChange,
 }: {
   student: Student;
   stat: StudentStat;
@@ -40,6 +43,7 @@ export function StudentDetailSheet({
   onClose: () => void;
   onLogAdded: (log: TalentLog) => void;
   onLogDeleted: (id: string) => void;
+  onBandInvitedChange?: (next: string | null) => void;
 }) {
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -178,6 +182,22 @@ export function StudentDetailSheet({
             </svg>
           </button>
         </div>
+
+        {/* 새친구 체크리스트 — G(방문)·N(신규) 반 학생만: 연락처 · 밴드 초대 딱 2개 */}
+        {isVisitorGroup(groupId) && (
+          <div className="mb-3 rounded-xl bg-sky-50/70 p-3 ring-1 ring-sky-100">
+            <p className="mb-2 text-xs font-semibold text-sky-800">새친구 체크리스트</p>
+            <NewFriendChecklist
+              variant="sheet"
+              studentId={student.id}
+              groupId={groupId}
+              contactInfo={student.contactInfo}
+              bandInvitedAt={student.bandInvitedAt}
+              today={today}
+              onChange={onBandInvitedChange}
+            />
+          </div>
+        )}
 
         {/* 요약 3칸 */}
         <div className="mb-3 grid grid-cols-3 gap-2">

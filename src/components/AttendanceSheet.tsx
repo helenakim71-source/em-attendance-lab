@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
-import { saveAttendance, addStudent, removeStudent, updateStudent, reorderStudents, moveStudent } from "@/app/actions";
+import React, { useEffect, useState, useTransition } from "react";
+import { saveAttendance, addStudent, removeStudent, updateStudent, reorderStudents, moveStudent, deleteTalentLogsBulk } from "@/app/actions";
 import type { AttendanceStatus, Student, TalentLog, VisitType } from "@/lib/types";
 import { GRADE_OPTIONS, gradeLabel, normalizeGrade } from "@/lib/grades";
 import { formatStudentDisplayName } from "@/lib/display-name";
@@ -15,11 +15,20 @@ import {
 import {
   computeStudentStat,
   filterTalentLogsByYear,
+  formatSignedAmount,
   rateTextColor,
   sumTalentLogs,
   type StudentStat,
 } from "@/lib/attendance";
+import {
+  adjustSummaryForGroup,
+  formatAttendanceSummaryText,
+  type WeeklyAttendanceSummaryDetail,
+} from "@/lib/attendance-summary";
 import { StudentDetailSheet } from "@/components/StudentDetailSheet";
+import { BulkTalentModal, type BulkTalentGroup } from "@/components/BulkTalentModal";
+import { CopyButton } from "@/components/CopyButton";
+import { NewFriendChecklist } from "@/components/NewFriendChecklist";
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -348,6 +357,9 @@ export function AttendanceSheet({
   initialTalentLogs,
   talentAvailable,
   today,
+  summaryDetail,
+  talentGroupStudents,
+  allTalentLogs,
 }: {
   groupId: string;
   weekDate: string;
@@ -360,6 +372,9 @@ export function AttendanceSheet({
   initialTalentLogs: TalentLog[];
   talentAvailable: boolean;
   today: string;
+  summaryDetail: WeeklyAttendanceSummaryDetail;
+  talentGroupStudents: BulkTalentGroup[];
+  allTalentLogs: TalentLog[];
 }) {
   const isTeacherGroup = groupId === "TEACHER";
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(() =>
@@ -369,6 +384,10 @@ export function AttendanceSheet({
   const [weekList, setWeekList] = useState<string[]>(weeks);
   const [yearStatus, setYearStatus] = useState(statusByStudent);
   const [talentLogs, setTalentLogs] = useState<TalentLog[]>(initialTalentLogs);
+  const [allLogs, setAllLogs] = useState<TalentLog[]>(allTalentLogs);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [toast, setToast] = useState<{ message: string; undoIds?: string[] } | null>(null);
+  const [isUndoing, setIsUndoing] = useState(false);
   const [sheetStudentId, setSheetStudentId] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -421,11 +440,67 @@ export function AttendanceSheet({
 
   function handleLogAdded(log: TalentLog) {
     setTalentLogs((prev) => [log, ...prev]);
+    setAllLogs((prev) => [log, ...prev]);
   }
 
   function handleLogDeleted(id: string) {
     setTalentLogs((prev) => prev.filter((log) => log.id !== id));
+    setAllLogs((prev) => prev.filter((log) => log.id !== id));
   }
+
+  /** 달란트 일괄 적립 직후 — 토스트 + 되돌리기 */
+  function handleBulkAdded(newLogs: TalentLog[], skippedCount: number) {
+    setAllLogs((prev) => [...newLogs, ...prev]);
+    setTalentLogs((prev) => {
+      const ids = new Set(orderedStudents.map((s) => s.id));
+      return [...newLogs.filter((log) => ids.has(log.studentId)), ...prev];
+    });
+    setShowBulkModal(false);
+    const first = newLogs[0];
+    const reasonLabel = first?.reason ? `'${first.reason}' ` : "";
+    const amountLabel = first ? formatSignedAmount(first.amount) : "";
+    setToast({
+      message: `${reasonLabel}${amountLabel} 달란트 · ${newLogs.length}명 적립${
+        skippedCount > 0 ? ` (중복 ${skippedCount}명 제외)` : ""
+      }`,
+      undoIds: newLogs.map((log) => log.id),
+    });
+  }
+
+  async function handleUndoBulk() {
+    if (!toast?.undoIds || toast.undoIds.length === 0 || isUndoing) return;
+    const ids = toast.undoIds;
+    setIsUndoing(true);
+    const groupIds = Array.from(
+      new Set([
+        groupId,
+        ...talentGroupStudents
+          .filter((g) => g.students.some((s) => allLogs.some((l) => ids.includes(l.id) && l.studentId === s.id)))
+          .map((g) => g.groupId),
+      ])
+    );
+    const result = await deleteTalentLogsBulk(ids, groupIds);
+    setIsUndoing(false);
+    if (!result.ok) {
+      setToast({ message: result.error ?? "되돌리지 못했어요." });
+      return;
+    }
+    const idSet = new Set(ids);
+    setAllLogs((prev) => prev.filter((log) => !idSet.has(log.id)));
+    setTalentLogs((prev) => prev.filter((log) => !idSet.has(log.id)));
+    setToast({ message: `되돌렸어요 — ${ids.length}건 삭제` });
+  }
+
+  // 토스트 자동 숨김 (8초)
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 8000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // 저장 직후 복사용 요약 — 지금 화면의 이 반 출석(로컬 상태)을 반영
+  const adjustedSummary = adjustSummaryForGroup(summaryDetail, groupId, presentCount);
+  const summaryCopyText = formatAttendanceSummaryText(adjustedSummary);
 
   // 드래그 (PC)
   function handleDragStart(index: number) {
@@ -647,6 +722,17 @@ export function AttendanceSheet({
         </div>
       </div>
 
+      {/* 달란트 여러 명 일괄 적립 */}
+      {!isTeacherGroup && talentAvailable && talentGroupStudents.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowBulkModal(true)}
+          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-100 active:scale-[0.99]"
+        >
+          <span>👥</span> 여러 명에게 달란트 주기
+        </button>
+      )}
+
       {/* 학생 목록 */}
       <ul className="space-y-2">
         {orderedStudents.map((student, index) => {
@@ -768,6 +854,20 @@ export function AttendanceSheet({
                         </span>
                       )}
                     </div>
+                  )}
+
+                  {/* 새친구 체크리스트 — G(방문)·N(신규) 반 학생 카드에만: 연락처 · 밴드 초대 딱 2개 */}
+                  {isVisitorGroup(groupId) && (
+                    <NewFriendChecklist
+                      studentId={student.id}
+                      groupId={groupId}
+                      contactInfo={student.contactInfo}
+                      bandInvitedAt={student.bandInvitedAt}
+                      today={today}
+                      onChange={(next) =>
+                        handleStudentUpdated({ ...student, bandInvitedAt: next })
+                      }
+                    />
                   )}
                 </div>
                 {/* Edit/Remove 버튼 */}
@@ -974,6 +1074,19 @@ export function AttendanceSheet({
         </p>
       )}
 
+      {/* 저장 직후: 주일 출석 요약 1탭 복사 (참관/OB/게스트 칸 없이 학생/교사 수만) */}
+      {message === "Saved!" && (
+        <div className="mt-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-stone-600">주일 출석 요약 (복사용)</p>
+            <CopyButton text={summaryCopyText} label="출석 요약 복사" />
+          </div>
+          <p className="mt-1.5 break-keep rounded-lg bg-stone-50 px-2.5 py-2 text-[11px] leading-relaxed text-stone-600 ring-1 ring-stone-200/60">
+            {summaryCopyText}
+          </p>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={handleSave}
@@ -982,6 +1095,35 @@ export function AttendanceSheet({
       >
         {isPending ? "Saving…" : "Save Attendance"}
       </button>
+
+      {/* 달란트 일괄 적립 토스트 + 되돌리기 */}
+      {toast && (
+        <div className="fixed bottom-20 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-xl bg-stone-900 px-4 py-3 text-xs font-medium text-white shadow-lg">
+          <span>{toast.message}</span>
+          {toast.undoIds && toast.undoIds.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndoBulk}
+              disabled={isUndoing}
+              className="font-bold text-amber-300 underline underline-offset-2 disabled:opacity-60"
+            >
+              {isUndoing ? "되돌리는 중…" : "되돌리기"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 여러 명에게 달란트 주기 모달 */}
+      {showBulkModal && (
+        <BulkTalentModal
+          groups={talentGroupStudents}
+          logs={allLogs}
+          today={today}
+          initialGroupId={groupId}
+          onClose={() => setShowBulkModal(false)}
+          onAdded={handleBulkAdded}
+        />
+      )}
 
       {/* 학생 상세 · 달란트 바텀시트 */}
       {sheetStudent && (
@@ -997,6 +1139,9 @@ export function AttendanceSheet({
           onClose={() => setSheetStudentId(null)}
           onLogAdded={handleLogAdded}
           onLogDeleted={handleLogDeleted}
+          onBandInvitedChange={(next) =>
+            handleStudentUpdated({ ...sheetStudent, bandInvitedAt: next })
+          }
         />
       )}
     </div>

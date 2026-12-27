@@ -136,4 +136,7 @@ export const TALENT_REASON_CHIPS = [
   "예배태도",
   "발표/퀴즈",
   "달란트 사용",
+  "찬양",
+  "정시출석",
+  "행사",
 ] as const;

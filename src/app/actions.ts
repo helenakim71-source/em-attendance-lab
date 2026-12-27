@@ -5,7 +5,7 @@ import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isMissingColumnError, isMissingTableError, isVisitorColumnError } from "@/lib/data";
 import { nextGradeValue } from "@/lib/grades";
 import { toVisitType, normalizeDateValue } from "@/lib/visitors";
-import type { AttendanceStatus, TalentLog, VisitType } from "@/lib/types";
+import type { AttendanceStatus, SundayDuty, TalentLog, VisitType } from "@/lib/types";
 
 function revalidateStudentViews(groupId?: string) {
   if (groupId) revalidatePath(`/groups/${groupId}`);
@@ -82,6 +82,7 @@ export async function addStudent(
     visitType: VisitType | null;
     visitEndDate: string | null;
     note: string | null;
+    bandInvitedAt: string | null;
   };
 }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
@@ -154,6 +155,7 @@ export async function addStudent(
       visitType: toVisitType(data.visit_type),
       visitEndDate: data.visit_end_date ?? null,
       note: data.note ?? null,
+      bandInvitedAt: data.band_invited_at ?? null,
     },
   };
 }
@@ -449,6 +451,216 @@ export async function deleteTalentLog(
   }
   revalidateStudentViews(groupId);
   return { ok: true };
+}
+
+/**
+ * 여러 명에게 한 번에 달란트 적립 (일괄 insert 1회).
+ * 같은 날짜 + 같은 사유로 이미 적립된 학생은 서버에서도 다시 걸러 중복 적립을 막아요.
+ */
+export async function addTalentLogsBulk(
+  entries: { studentId: string; groupId: string }[],
+  logDate: string,
+  amount: number,
+  reason?: string
+): Promise<{ ok: boolean; error?: string; logs?: TalentLog[]; skippedCount?: number }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  if (!entries || entries.length === 0) return { ok: false, error: "학생을 선택해 주세요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) {
+    return { ok: false, error: "날짜를 확인해 주세요." };
+  }
+  const value = Math.trunc(Number(amount));
+  if (!Number.isFinite(value) || value === 0) {
+    return { ok: false, error: "1 이상(또는 -1 이하)의 개수를 넣어 주세요." };
+  }
+  const cleanReason = reason?.trim() ? reason.trim() : null;
+  const supabase = getSupabase();
+
+  const uniqueIds = Array.from(new Set(entries.map((e) => e.studentId).filter(Boolean)));
+  if (uniqueIds.length === 0) return { ok: false, error: "학생을 선택해 주세요." };
+
+  const { data: existingRows, error: existingError } = await supabase
+    .from("talent_logs")
+    .select("student_id, reason")
+    .in("student_id", uniqueIds)
+    .eq("log_date", logDate);
+
+  if (existingError) {
+    if (isMissingTableError(existingError, "talent_logs")) {
+      return {
+        ok: false,
+        error: "달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: existingError.message };
+  }
+
+  const blocked = new Set<string>();
+  ((existingRows ?? []) as { student_id: string; reason: string | null }[]).forEach((row) => {
+    const rowReason = (row.reason ?? "").trim();
+    if (rowReason === (cleanReason ?? "")) blocked.add(row.student_id);
+  });
+
+  const targets = entries.filter((e) => !blocked.has(e.studentId));
+  const skippedCount = entries.length - targets.length;
+  if (targets.length === 0) {
+    return {
+      ok: false,
+      error: "선택한 학생 모두 같은 날짜·사유로 이미 적립되어 있어요.",
+      skippedCount,
+    };
+  }
+
+  const rows = targets.map((e) => ({
+    student_id: e.studentId,
+    log_date: logDate,
+    amount: value,
+    reason: cleanReason,
+  }));
+
+  const { data, error } = await supabase.from("talent_logs").insert(rows).select();
+  if (error) {
+    if (isMissingTableError(error, "talent_logs")) {
+      return {
+        ok: false,
+        error: "달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  const logs: TalentLog[] = (
+    (data ?? []) as {
+      id: string;
+      student_id: string;
+      log_date: string;
+      amount: number;
+      reason: string | null;
+      created_at?: string | null;
+    }[]
+  ).map((row) => ({
+    id: row.id,
+    studentId: row.student_id,
+    logDate: row.log_date,
+    amount: row.amount,
+    reason: row.reason,
+    createdAt: row.created_at ?? null,
+  }));
+
+  Array.from(new Set(targets.map((e) => e.groupId).filter(Boolean))).forEach((gid) =>
+    revalidateStudentViews(gid)
+  );
+  revalidatePath("/groups/[groupId]", "page");
+  return { ok: true, logs, skippedCount };
+}
+
+/** 일괄 적립 되돌리기 — 방금 넣은 달란트 기록을 한 번에 삭제 */
+export async function deleteTalentLogsBulk(
+  ids: string[],
+  groupIds: string[] = []
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  const cleanIds = Array.from(new Set((ids ?? []).filter(Boolean)));
+  if (cleanIds.length === 0) return { ok: false, error: "되돌릴 기록을 찾을 수 없어요." };
+  const supabase = getSupabase();
+  const { error } = await supabase.from("talent_logs").delete().in("id", cleanIds);
+  if (error) {
+    if (isMissingTableError(error, "talent_logs")) {
+      return {
+        ok: false,
+        error: "달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+  revalidatePath("/");
+  revalidatePath("/report");
+  Array.from(new Set(groupIds.filter(Boolean))).forEach((gid) => revalidatePath(`/groups/${gid}`));
+  revalidatePath("/groups/[groupId]", "page");
+  return { ok: true };
+}
+
+/** 새친구 체크리스트: 밴드 초대일 1탭 토글 (날짜 또는 해제=null) */
+export async function updateStudentBandInvited(
+  studentId: string,
+  groupId: string,
+  bandInvitedAt: string | null
+): Promise<{ ok: boolean; error?: string; bandInvitedAt?: string | null }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  if (!studentId) return { ok: false, error: "학생을 찾을 수 없어요." };
+  const normalized = bandInvitedAt ? normalizeDateValue(bandInvitedAt) : null;
+  if (bandInvitedAt && !normalized) return { ok: false, error: "날짜를 확인해 주세요." };
+
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from("students")
+    .update({ band_invited_at: normalized })
+    .eq("id", studentId);
+
+  if (error) {
+    if (isMissingColumnError(error, "band_invited_at")) {
+      return {
+        ok: false,
+        error: "밴드 초대일 칸이 아직 없어요. Supabase SQL Editor에서 band_invited_at 컬럼을 추가해 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  revalidateStudentViews(groupId);
+  return { ok: true, bandInvitedAt: normalized };
+}
+
+/** 주일 기도·찬양·액티비티 담당판 저장 (주일 1개 = 1행 upsert) */
+export async function saveSundayDuty(
+  weekDate: string,
+  duty: {
+    openingPrayer?: string;
+    offeringPrayer?: string;
+    praiseLead?: string;
+    praiseSong?: string;
+    activityLead?: string;
+    note?: string;
+  }
+): Promise<{ ok: boolean; error?: string; duty?: SundayDuty }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekDate)) {
+    return { ok: false, error: "주일 날짜를 확인해 주세요." };
+  }
+  const clean = (v?: string) => (v?.trim() ? v.trim() : null);
+  const row = {
+    week_date: weekDate,
+    opening_prayer: clean(duty.openingPrayer),
+    offering_prayer: clean(duty.offeringPrayer),
+    praise_lead: clean(duty.praiseLead),
+    praise_song: clean(duty.praiseSong),
+    activity_lead: clean(duty.activityLead),
+    note: clean(duty.note),
+    updated_at: new Date().toISOString(),
+  };
+  const supabase = getSupabase();
+  const { error } = await supabase.from("sunday_duties").upsert([row], { onConflict: "week_date" });
+  if (error) {
+    if (isMissingTableError(error, "sunday_duties")) {
+      return {
+        ok: false,
+        error: "주일 담당판 테이블이 아직 없어요. Supabase SQL Editor에서 sunday_duties 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+  revalidatePath("/notice");
+  return {
+    ok: true,
+    duty: {
+      weekDate,
+      openingPrayer: row.opening_prayer,
+      offeringPrayer: row.offering_prayer,
+      praiseLead: row.praise_lead,
+      praiseSong: row.praise_song,
+      activityLead: row.activity_lead,
+      note: row.note,
+    },
+  };
 }
 
 export async function reorderStudents(

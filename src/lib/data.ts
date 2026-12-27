@@ -9,6 +9,8 @@ import { toVisitType } from "./visitors";
 import {
   gradeValueAndLabel,
   isIncludedInAcademicReport,
+  type NewFriendItem,
+  type NewFriendSummary,
   type OfferingMonthRow,
   type OfferingSummary,
   type OfferingWeekRow,
@@ -16,6 +18,11 @@ import {
   type ReportGroupSummary,
   type ReportStudentRow,
 } from "./report";
+import {
+  REGULAR_SUMMARY_GROUP_IDS,
+  emptyAttendanceSummary,
+  type WeeklyAttendanceSummaryDetail,
+} from "./attendance-summary";
 import type {
   AttendanceRecord,
   AttendanceStatus,
@@ -23,6 +30,7 @@ import type {
   GroupId,
   Notice,
   Student,
+  SundayDuty,
   TalentLog,
   VisitType,
   WeeklyOffering,
@@ -52,6 +60,7 @@ type DbStudent = {
   visit_type?: string | null;
   visit_end_date?: string | null;
   note?: string | null;
+  band_invited_at?: string | null;
   sort_order: number;
 };
 
@@ -88,10 +97,12 @@ type ActiveStudentRow = {
   group_id: string;
   name: string;
   grade: string | null;
+  contact_info: string | null;
   first_visit_date: string | null;
   visit_type: VisitType | null;
   visit_end_date: string | null;
   note: string | null;
+  band_invited_at: string | null;
   sort_order: number;
 };
 
@@ -122,6 +133,7 @@ function toStudent(row: DbStudent): Student {
     visitType: toVisitType(row.visit_type),
     visitEndDate: row.visit_end_date ?? null,
     note: row.note ?? null,
+    bandInvitedAt: row.band_invited_at ?? null,
   };
 }
 
@@ -316,6 +328,176 @@ export async function fetchAttendanceSummaryForWeek(weekDate: string): Promise<{
   return { studentPresent, studentTotal, teacherPresent, teacherTotal };
 }
 
+/**
+ * 주일 출석 요약(복사용) 상세 — 기등록(A~E) · 방문(G/N) · 반별 출석 · 교사(활성) 출석.
+ * Alumni(H, OB) · 참관 · 게스트는 제외해요.
+ */
+export async function fetchAttendanceSummaryDetailForWeek(
+  weekDate: string
+): Promise<WeeklyAttendanceSummaryDetail> {
+  if (!isSupabaseConfigured()) return emptyAttendanceSummary(weekDate);
+  const supabase = getSupabase();
+
+  const [attRes, stuRes] = await Promise.all([
+    supabase
+      .from("attendance_records")
+      .select("student_id, status, group_id, member_type")
+      .eq("week_date", weekDate),
+    supabase.from("students").select("id, group_id, active"),
+  ]);
+  if (attRes.error) throw attRes.error;
+  if (stuRes.error) throw stuRes.error;
+
+  const rows = (attRes.data ?? []) as {
+    student_id: string;
+    status: string;
+    group_id: string | null;
+    member_type: string | null;
+  }[];
+  if (rows.length === 0) return emptyAttendanceSummary(weekDate);
+
+  const studentById = new Map(
+    ((stuRes.data ?? []) as { id: string; group_id: string; active: boolean }[]).map((s) => [s.id, s])
+  );
+  const activeGroupIds = new Set<string>();
+  studentById.forEach((s) => {
+    if (s.active) activeGroupIds.add((s.group_id ?? "").toUpperCase());
+  });
+
+  const presentByGroup: Record<string, number> = {};
+  let teacherPresent = 0;
+
+  for (const r of rows) {
+    if (r.status !== "present") continue;
+    const stu = studentById.get(r.student_id);
+    if (!stu || !stu.active) continue;
+    const gid = ((r.group_id || stu.group_id || "") as string).toUpperCase();
+    if (gid === "TEACHER" || r.member_type === "teacher") {
+      teacherPresent++;
+      continue;
+    }
+    if (gid === "H") continue; // Alumni(OB) — 학생 통계에서 제외
+    if (!gid) continue;
+    presentByGroup[gid] = (presentByGroup[gid] ?? 0) + 1;
+  }
+
+  // A~E는 항상 표시, G/N 등 다른 학생 반은 활성 학생이 있거나 출석이 있을 때만
+  const groupIds = new Set<string>(REGULAR_SUMMARY_GROUP_IDS);
+  activeGroupIds.forEach((gid) => {
+    if (gid !== "TEACHER" && gid !== "H" && gid) groupIds.add(gid);
+  });
+  Object.keys(presentByGroup).forEach((gid) => groupIds.add(gid));
+
+  const byGroup = Array.from(groupIds)
+    .sort((a, b) => groupOrderIndex(a) - groupOrderIndex(b))
+    .map((groupId) => ({ groupId, present: presentByGroup[groupId] ?? 0 }));
+
+  const regularPresent = byGroup
+    .filter((g) => (REGULAR_SUMMARY_GROUP_IDS as readonly string[]).includes(g.groupId))
+    .reduce((sum, g) => sum + g.present, 0);
+  const visitorPresent = byGroup
+    .filter((g) => !(REGULAR_SUMMARY_GROUP_IDS as readonly string[]).includes(g.groupId))
+    .reduce((sum, g) => sum + g.present, 0);
+
+  return {
+    weekDate,
+    regularPresent,
+    visitorPresent,
+    teacherPresent,
+    byGroup,
+    hasRecords: true,
+  };
+}
+
+/** 홈·리포트 상단 새친구 체크리스트 배지용 — G(방문)·N(신규) 활성 학생의 연락처/밴드 초대 현황 */
+export async function fetchNewFriendChecklist(): Promise<NewFriendSummary> {
+  if (!isSupabaseConfigured()) return { total: 0, missingContact: [], notInvited: [] };
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("students")
+    .select("*")
+    .eq("active", true)
+    .in("group_id", ["G", "N"])
+    .order("group_id")
+    .order("sort_order");
+  if (error) {
+    console.error("fetchNewFriendChecklist error", error);
+    return { total: 0, missingContact: [], notInvited: [] };
+  }
+
+  const rows = (data ?? []) as DbStudent[];
+  const toItem = (s: DbStudent): NewFriendItem => ({
+    id: s.id,
+    name: formatStudentDisplayName(s.name),
+    groupId: s.group_id,
+  });
+
+  return {
+    total: rows.length,
+    missingContact: rows.filter((s) => !(s.contact_info ?? "").trim()).map(toItem),
+    notInvited: rows.filter((s) => !s.band_invited_at).map(toItem),
+  };
+}
+
+/** 달란트 일괄 적립 모달용: A~E 정규반 + G 방문반 활성 학생 명단 (반 순서대로) */
+export async function fetchTalentGroupStudents(): Promise<
+  { groupId: string; students: { id: string; name: string }[] }[]
+> {
+  if (!isSupabaseConfigured()) return [];
+  const rows = await fetchActiveStudentsSafe();
+  const targetIds = ["A", "B", "C", "D", "E", "G"];
+  return targetIds
+    .map((groupId) => ({
+      groupId,
+      students: rows
+        .filter((s) => s.group_id === groupId)
+        .map((s) => ({ id: s.id, name: formatStudentDisplayName(s.name) })),
+    }))
+    .filter((g) => g.students.length > 0);
+}
+
+/** 주일 담당판 조회 — sunday_duties 테이블이 아직 없으면 available:false + 빈 값 */
+export async function fetchSundayDuties(
+  weekDates: string[]
+): Promise<{ duties: Record<string, SundayDuty>; available: boolean }> {
+  if (!isSupabaseConfigured() || weekDates.length === 0) return { duties: {}, available: true };
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("sunday_duties")
+    .select(
+      "week_date, opening_prayer, offering_prayer, praise_lead, praise_song, activity_lead, note"
+    )
+    .in("week_date", weekDates);
+  if (error) {
+    if (isMissingTableError(error, "sunday_duties")) return { duties: {}, available: false };
+    console.error("fetchSundayDuties error", error);
+    return { duties: {}, available: false };
+  }
+
+  type DutyRow = {
+    week_date: string;
+    opening_prayer: string | null;
+    offering_prayer: string | null;
+    praise_lead: string | null;
+    praise_song: string | null;
+    activity_lead: string | null;
+    note: string | null;
+  };
+  const duties: Record<string, SundayDuty> = {};
+  ((data ?? []) as DutyRow[]).forEach((row) => {
+    duties[row.week_date] = {
+      weekDate: row.week_date,
+      openingPrayer: row.opening_prayer,
+      offeringPrayer: row.offering_prayer,
+      praiseLead: row.praise_lead,
+      praiseSong: row.praise_song,
+      activityLead: row.activity_lead,
+      note: row.note,
+    };
+  });
+  return { duties, available: true };
+}
+
 export async function fetchMonthlyStats(): Promise<MonthlyStat[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
@@ -433,26 +615,29 @@ async function fetchAllAttendanceRows(startDate: string, endDate: string): Promi
 
 /**
  * 활성 학생 전원 (교사 반 포함).
- * 2026-12-27 스키마: first_visit_date · visit_type · visit_end_date · note.
+ * 2026-12-28 스키마: contact_info · first_visit_date · visit_type · visit_end_date · note · band_invited_at.
  * SQL 마이그레이션 전(컬럼 없음: 42703/PGRST204)이라도 앱이 죽지 않게 단계별로 컬럼을 줄여 다시 조회해요.
  */
 async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
 
-  const baseCols = "id, group_id, name, grade, sort_order";
+  const baseCols = "id, group_id, name, grade, contact_info, sort_order";
   const withFirstVisit = `${baseCols}, first_visit_date`;
   const withVisitor = `${withFirstVisit}, visit_type, visit_end_date, note`;
+  const withBand = `${withVisitor}, band_invited_at`;
 
   type RawStudent = {
     id: string;
     group_id: string;
     name: string;
     grade: string | null;
+    contact_info?: string | null;
     first_visit_date?: string | null;
     visit_type?: string | null;
     visit_end_date?: string | null;
     note?: string | null;
+    band_invited_at?: string | null;
     sort_order: number;
   };
 
@@ -462,53 +647,38 @@ async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
       group_id: s.group_id,
       name: s.name,
       grade: s.grade,
+      contact_info: s.contact_info ?? null,
       first_visit_date: s.first_visit_date ?? null,
       visit_type: toVisitType(s.visit_type),
       visit_end_date: s.visit_end_date ?? null,
       note: s.note ?? null,
+      band_invited_at: s.band_invited_at ?? null,
       sort_order: s.sort_order,
     }));
 
-  const full = await supabase
-    .from("students")
-    .select(withVisitor)
-    .eq("active", true)
-    .order("sort_order");
+  // 최신 컬럼부터 시도하고, 마이그레이션 전 컬럼 없음 오류면 한 단계씩 줄여 다시 조회
+  const columnAttempts = [withBand, withVisitor, withFirstVisit, baseCols];
+  let lastError: unknown = null;
 
-  if (!full.error) return normalize((full.data ?? []) as RawStudent[]);
-
-  // 방문 유형 컬럼이 아직 없을 때: 방문 컬럼만 빼고 다시 조회
-  if (isVisitorColumnError(full.error)) {
-    const withoutVisitor = await supabase
+  for (const cols of columnAttempts) {
+    const res = await supabase
       .from("students")
-      .select(withFirstVisit)
+      .select(cols)
       .eq("active", true)
       .order("sort_order");
-    if (!withoutVisitor.error) return normalize((withoutVisitor.data ?? []) as RawStudent[]);
 
-    if (isMissingColumnError(withoutVisitor.error, "first_visit_date")) {
-      const fallback = await supabase
-        .from("students")
-        .select(baseCols)
-        .eq("active", true)
-        .order("sort_order");
-      if (fallback.error) throw fallback.error;
-      return normalize((fallback.data ?? []) as RawStudent[]);
-    }
-    throw withoutVisitor.error;
+    if (!res.error) return normalize((res.data ?? []) as unknown as RawStudent[]);
+
+    const missingOptional =
+      isMissingColumnError(res.error, "band_invited_at") ||
+      isVisitorColumnError(res.error) ||
+      isMissingColumnError(res.error, "first_visit_date") ||
+      isMissingColumnError(res.error, "contact_info");
+    if (!missingOptional) throw res.error;
+    lastError = res.error;
   }
 
-  if (isMissingColumnError(full.error, "first_visit_date")) {
-    const fallback = await supabase
-      .from("students")
-      .select(baseCols)
-      .eq("active", true)
-      .order("sort_order");
-    if (fallback.error) throw fallback.error;
-    return normalize((fallback.data ?? []) as RawStudent[]);
-  }
-
-  throw full.error;
+  throw lastError;
 }
 
 /** 해당 연도 출석 기록 주일 (최근 날짜 먼저) — 전체 출석 기록 기준 */
@@ -848,6 +1018,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       groups: [],
       offering: emptyOfferingSummary(year),
       weeks: [],
+      newFriends: { total: 0, missingContact: [], notInvited: [] },
     };
   }
 
@@ -974,6 +1145,26 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     }))
   );
 
+  // 새친구(G 방문·N 신규) 체크리스트 — 연락처 없음 / 밴드 미초대
+  const newFriendRows = studentDbRows.filter((s) => s.group_id === "G" || s.group_id === "N");
+  const newFriends: NewFriendSummary = {
+    total: newFriendRows.length,
+    missingContact: newFriendRows
+      .filter((s) => !(s.contact_info ?? "").trim())
+      .map((s) => ({
+        id: s.id,
+        name: formatStudentDisplayName(s.name),
+        groupId: s.group_id,
+      })),
+    notInvited: newFriendRows
+      .filter((s) => !s.band_invited_at)
+      .map((s) => ({
+        id: s.id,
+        name: formatStudentDisplayName(s.name),
+        groupId: s.group_id,
+      })),
+  };
+
   return {
     year,
     generatedAt: getKstToday(),
@@ -982,6 +1173,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     groups,
     offering,
     weeks: weeksDesc,
+    newFriends,
   };
 }
 

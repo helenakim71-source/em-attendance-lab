@@ -6,6 +6,7 @@ import { SetupBanner } from "@/components/SetupBanner";
 import { WeekSelector } from "@/components/WeekSelector";
 import { getKstToday, getKstYear, getSundayDate, parseYearParam } from "@/lib/dates";
 import {
+  fetchAttendanceSummaryDetailForWeek,
   fetchAttendanceSummaryForWeek,
   fetchMonthlyStats,
   fetchOfferingForWeek,
@@ -41,9 +42,10 @@ export default async function OfferingPage({
     );
   }
 
-  const [offering, summary, monthlyStats, yearlyStats, recordedYears] = await Promise.all([
+  const [offering, summary, summaryDetail, monthlyStats, yearlyStats, recordedYears] = await Promise.all([
     fetchOfferingForWeek(weekDate),
     fetchAttendanceSummaryForWeek(weekDate),
+    fetchAttendanceSummaryDetailForWeek(weekDate),
     fetchMonthlyStats(),
     fetchYearlyAttendanceStats(selectedYear),
     fetchRecordedYears(),
@@ -66,6 +68,7 @@ export default async function OfferingPage({
           weekDate={weekDate}
           initialAmount={offering?.amount ?? 0}
           summary={summary}
+          summaryDetail={summaryDetail}
           monthlyStats={monthlyStats}
           yearlyStats={yearlyStats}
           selectedYear={selectedYear}

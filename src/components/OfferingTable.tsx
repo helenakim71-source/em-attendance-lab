@@ -7,9 +7,14 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import { saveOffering } from "@/app/actions";
+import { CopyButton } from "@/components/CopyButton";
 import { YearSwitcher } from "@/components/YearSwitcher";
 import { formatCurrency, getKstToday } from "@/lib/dates";
 import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
+import {
+  formatAttendanceSummaryText,
+  type WeeklyAttendanceSummaryDetail,
+} from "@/lib/attendance-summary";
 
 function AttendanceStatSection({
   yearlyStats,
@@ -239,6 +244,7 @@ export function OfferingTable({
   weekDate,
   initialAmount,
   summary,
+  summaryDetail,
   monthlyStats,
   yearlyStats,
   selectedYear,
@@ -253,6 +259,7 @@ export function OfferingTable({
     teacherPresent: number;
     teacherTotal: number;
   };
+  summaryDetail: WeeklyAttendanceSummaryDetail;
   monthlyStats: MonthlyStat[];
   yearlyStats: GroupAttendanceStat[];
   selectedYear: number;
@@ -264,6 +271,7 @@ export function OfferingTable({
   const [isPending, startTransition] = useTransition();
 
   const totalPresent = summary.studentPresent + summary.teacherPresent;
+  const summaryText = formatAttendanceSummaryText(summaryDetail);
 
   function handleSave() {
     startTransition(async () => {
@@ -293,6 +301,24 @@ export function OfferingTable({
           <p className="text-lg font-bold text-stone-800">{totalPresent}</p>
           <p className="text-[11px] text-stone-400">Total</p>
         </div>
+      </div>
+
+      {/* 주일 출석 요약 — 교회로 넘기는 학생/교사 수 그대로 1탭 복사 (참관/OB/게스트 칸 없음) */}
+      <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-stone-600">주일 출석 요약 (복사용)</p>
+          <CopyButton
+            text={summaryText}
+            label="출석 요약 복사"
+            disabled={!summaryDetail.hasRecords}
+            disabledHint="이 주일은 출석 기록이 아직 없어요"
+          />
+        </div>
+        <p className="mt-1.5 break-keep rounded-lg bg-stone-50 px-2.5 py-2 text-xs leading-relaxed text-stone-700 ring-1 ring-stone-200/60">
+          {summaryDetail.hasRecords
+            ? summaryText
+            : "이 주일 출석 기록이 아직 없어요. 반별 출석을 저장하면 여기에 요약이 만들어져요."}
+        </p>
       </div>
 
       <div className="rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 p-4 ring-1 ring-amber-200/60">

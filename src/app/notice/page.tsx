@@ -2,7 +2,9 @@ import { AppHeader } from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { NoticeTimeline } from "@/components/NoticeTimeline";
 import { SetupBanner } from "@/components/SetupBanner";
-import { fetchNotices } from "@/lib/data";
+import { SundayDutyBoard } from "@/components/SundayDutyBoard";
+import { addDays, getSundayDate } from "@/lib/dates";
+import { fetchNotices, fetchSundayDuties } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +21,25 @@ export default async function NoticePage() {
     );
   }
 
-  const notices = await fetchNotices();
+  const thisSunday = getSundayDate();
+  const prevSunday = addDays(thisSunday, -7);
+  const nextSunday = addDays(thisSunday, 7);
+
+  const [notices, dutyResult] = await Promise.all([
+    fetchNotices(),
+    fetchSundayDuties([prevSunday, thisSunday, nextSunday]),
+  ]);
 
   return (
     <div className="flex min-h-full flex-col bg-stone-50">
       <AppHeader title="Notices" subtitle="Weekly events & announcements" />
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
+        <SundayDutyBoard
+          thisSunday={thisSunday}
+          nextSunday={nextSunday}
+          initialDuties={dutyResult.duties}
+          available={dutyResult.available}
+        />
         <NoticeTimeline notices={notices} />
       </main>
       <BottomNav />

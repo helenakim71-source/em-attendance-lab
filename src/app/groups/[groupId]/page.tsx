@@ -8,12 +8,16 @@ import { WeekSelector } from "@/components/WeekSelector";
 import { getKstToday, getKstYear, getSundayDate } from "@/lib/dates";
 import {
   fetchAttendanceForWeek,
+  fetchAttendanceSummaryDetailForWeek,
   fetchGroupById,
   fetchStudentsByGroup,
   fetchGroupIds,
   fetchGroupYearAttendance,
   fetchTalentLogs,
+  fetchTalentGroupStudents,
 } from "@/lib/data";
+import { emptyAttendanceSummary, type WeeklyAttendanceSummaryDetail } from "@/lib/attendance-summary";
+import type { BulkTalentGroup } from "@/components/BulkTalentModal";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { AttendanceStatus, TalentLog } from "@/lib/types";
 
@@ -87,6 +91,27 @@ export default async function GroupPage({
     }
   }
 
+  // 주일 출석 요약(복사용) + 달란트 일괄 적립 모달용 (A~E 정규반 · G 방문반 학생 + 기존 달란트 기록)
+  let summaryDetail: WeeklyAttendanceSummaryDetail = emptyAttendanceSummary(weekDate);
+  let talentGroupStudents: BulkTalentGroup[] = [];
+  let allTalentLogs: TalentLog[] = [];
+
+  try {
+    const [detail, groupsStudents] = await Promise.all([
+      fetchAttendanceSummaryDetailForWeek(weekDate),
+      fetchTalentGroupStudents(),
+    ]);
+    summaryDetail = detail;
+    talentGroupStudents = groupsStudents;
+    if (groupsStudents.length > 0) {
+      const ids = groupsStudents.flatMap((g) => g.students.map((s) => s.id));
+      const bulkLogs = await fetchTalentLogs(ids);
+      allTalentLogs = bulkLogs.logs;
+    }
+  } catch (e) {
+    console.error("Failed to load weekly summary / bulk talent data", e);
+  }
+
   return (
     <div className="flex min-h-full flex-col bg-stone-50">
       <AppHeader
@@ -119,6 +144,9 @@ export default async function GroupPage({
           initialTalentLogs={talentLogs}
           talentAvailable={talentAvailable}
           today={today}
+          summaryDetail={summaryDetail}
+          talentGroupStudents={talentGroupStudents}
+          allTalentLogs={allTalentLogs}
         />
       </main>
 

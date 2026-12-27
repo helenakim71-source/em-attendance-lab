@@ -114,6 +114,22 @@ export interface ReportData {
   offering: OfferingSummary;
   /** 해당 연도 출석 기록 주일 (최근 날짜 먼저) */
   weeks: string[];
+  /** 새친구(G 방문·N 신규) 체크리스트 요약 — 홈/리포트 상단 배지용 */
+  newFriends: NewFriendSummary;
+}
+
+/** 새친구 체크리스트 알림 항목 */
+export interface NewFriendItem {
+  id: string;
+  name: string;
+  groupId: string;
+}
+
+export interface NewFriendSummary {
+  /** G(방문)·N(신규) 반 활성 학생 수 */
+  total: number;
+  missingContact: NewFriendItem[];
+  notInvited: NewFriendItem[];
 }
 
 /**
