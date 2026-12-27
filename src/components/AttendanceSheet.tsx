@@ -2,8 +2,16 @@
 
 import React, { useState, useTransition } from "react";
 import { saveAttendance, addStudent, removeStudent, updateStudent, reorderStudents, moveStudent } from "@/app/actions";
-import type { AttendanceStatus, Student } from "@/lib/types";
+import type { AttendanceStatus, Student, TalentLog } from "@/lib/types";
 import { GRADE_OPTIONS, gradeLabel, normalizeGrade } from "@/lib/grades";
+import { formatStudentDisplayName } from "@/lib/display-name";
+import {
+  computeStudentStat,
+  rateTextColor,
+  sumTalentLogs,
+  type StudentStat,
+} from "@/lib/attendance";
+import { StudentDetailSheet } from "@/components/StudentDetailSheet";
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -42,6 +50,7 @@ function StudentEditForm({
   const [grade, setGrade] = useState(normalizeGrade(student.grade) ?? student.grade ?? "");
   const [dob, setDob] = useState(student.dob ?? "");
   const [contact, setContact] = useState(student.contactInfo ?? "");
+  const [firstVisit, setFirstVisit] = useState(student.firstVisitDate ?? "");
   const [targetGroup, setTargetGroup] = useState(groupId);
 
   function handleSave() {
@@ -53,7 +62,8 @@ function StudentEditForm({
         name.trim(),
         grade.trim() || undefined,
         dob || undefined,
-        contact.trim() || undefined
+        contact.trim() || undefined,
+        firstVisit || null
       );
       onSaved({
         ...student,
@@ -61,6 +71,7 @@ function StudentEditForm({
         grade: grade.trim() || null,
         dob: dob || null,
         contactInfo: contact.trim() || null,
+        firstVisitDate: firstVisit || null,
       });
       onCancel();
     });
@@ -90,12 +101,38 @@ function StudentEditForm({
           </option>
         ))}
       </select>
-      <input
-        type="date"
-        value={dob}
-        onChange={(e) => setDob(e.target.value)}
-        className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
-      />  
+      <div>
+        <p className="mb-1 text-[11px] font-medium text-stone-500">생년월일 (선택)</p>
+        <input
+          type="date"
+          value={dob}
+          onChange={(e) => setDob(e.target.value)}
+          className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
+        />
+      </div>
+      <div>
+        <div className="mb-1 flex items-center justify-between">
+          <p className="text-[11px] font-medium text-stone-500">첫 방문일 (시작일)</p>
+          {firstVisit && (
+            <button
+              type="button"
+              onClick={() => setFirstVisit("")}
+              className="text-[11px] font-medium text-stone-400 underline hover:text-stone-600"
+            >
+              비우기
+            </button>
+          )}
+        </div>
+        <input
+          type="date"
+          value={firstVisit}
+          onChange={(e) => setFirstVisit(e.target.value)}
+          className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
+        />
+        <p className="mt-1 text-[11px] text-stone-400">
+          첫 방문일 이후 주수만 출석률 계산에 넣어요. 반을 옮겨도 이 날짜는 그대로 남아요.
+        </p>
+      </div>
       <input
         type="tel"
         value={contact}
@@ -123,7 +160,7 @@ function StudentEditForm({
               type="button"
               onClick={() => {
                 if (targetGroup === groupId) return;
-                if (!confirm(`${student.name}을(를) ${allGroups.find(g => g.id === targetGroup)?.name}으로 이동할까요?`)) return;
+                if (!confirm(`${student.name}을(를) ${allGroups.find(g => g.id === targetGroup)?.name}으로 이동할까요?\n\n첫 방문일(first_visit_date)은 그대로 유지돼요.`)) return;
                 startTransition(async () => {
                   await moveStudent(student.id, groupId, targetGroup);
                   onMoved(student.id);
@@ -138,7 +175,6 @@ function StudentEditForm({
         </div>
       )}
 
-              
       <div className="flex gap-2">
         <button
           type="button"
@@ -166,17 +202,33 @@ export function AttendanceSheet({
   students,
   initialRecords,
   allGroups,
+  year,
+  weeks,
+  statusByStudent,
+  initialTalentLogs,
+  talentAvailable,
+  today,
 }: {
   groupId: string;
   weekDate: string;
   students: Student[];
   initialRecords: Record<string, AttendanceStatus>;
   allGroups: { id: string; name: string }[];
+  year: number;
+  weeks: string[];
+  statusByStudent: Record<string, Record<string, AttendanceStatus>>;
+  initialTalentLogs: TalentLog[];
+  talentAvailable: boolean;
+  today: string;
 }) {
+  const isTeacherGroup = groupId === "TEACHER";
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(() =>
     Object.fromEntries(students.map((s) => [s.id, initialRecords[s.id] ?? DEFAULT_STATUS]))
   );
   const [orderedStudents, setOrderedStudents] = useState<Student[]>(students);
+  const [weekList, setWeekList] = useState<string[]>(weeks);
+  const [talentLogs, setTalentLogs] = useState<TalentLog[]>(initialTalentLogs);
+  const [sheetStudentId, setSheetStudentId] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -185,6 +237,7 @@ export function AttendanceSheet({
   const [newName, setNewName] = useState("");
   const [newGrade, setNewGrade] = useState("");
   const [newDob, setNewDob] = useState("");
+  const [newFirstVisit, setNewFirstVisit] = useState("");
   const [newContact, setNewContact] = useState("");
 
   const presentCount = Object.values(statuses).filter((s) => s === "present").length;
@@ -194,11 +247,43 @@ export function AttendanceSheet({
     setMessage(null);
   }
 
+  /** 이 학생의 연도별 주일 상태 (이번 주 선택값 포함 → 출석률이 바로 반영) */
+  function statusMapFor(studentId: string): Record<string, AttendanceStatus> {
+    const map = { ...(statusByStudent[studentId] ?? {}) };
+    if (weekList.includes(weekDate)) {
+      map[weekDate] = statuses[studentId] ?? DEFAULT_STATUS;
+    }
+    return map;
+  }
+
+  function statFor(student: Student): StudentStat {
+    const stat = computeStudentStat(weekList, statusMapFor(student.id), student.firstVisitDate);
+    return { ...stat, studentId: student.id };
+  }
+
+  function logsFor(studentId: string): TalentLog[] {
+    return talentLogs
+      .filter((log) => log.studentId === studentId)
+      .sort(
+        (a, b) =>
+          b.logDate.localeCompare(a.logDate) ||
+          (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+      );
+  }
+
+  function handleLogAdded(log: TalentLog) {
+    setTalentLogs((prev) => [log, ...prev]);
+  }
+
+  function handleLogDeleted(id: string) {
+    setTalentLogs((prev) => prev.filter((log) => log.id !== id));
+  }
+
   // 드래그 (PC)
   function handleDragStart(index: number) {
     setDragIndex(index);
   }
-  
+
   function handleDragOver(e: React.DragEvent, index: number) {
     e.preventDefault();
     if (dragIndex === null || dragIndex === index) return;
@@ -208,7 +293,7 @@ export function AttendanceSheet({
     setOrderedStudents(next);
     setDragIndex(index);
   }
-  
+
   function handleDragEnd() {
     setDragIndex(null);
     const updates = orderedStudents.map((s, i) => ({ id: s.id, sort_order: i + 1 }));
@@ -216,12 +301,12 @@ export function AttendanceSheet({
       await reorderStudents(updates);
     });
   }
-  
+
   // 터치 (모바일) - 롱프레스 후 드래그
   const touchDragIndex = React.useRef<number | null>(null);
   const longPressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isDraggingTouch, setIsDraggingTouch] = useState(false);
-  
+
   function handleTouchStart(e: React.TouchEvent, index: number) {
     longPressTimer.current = setTimeout(() => {
       touchDragIndex.current = index;
@@ -231,7 +316,7 @@ export function AttendanceSheet({
       if (navigator.vibrate) navigator.vibrate(50);
     }, 400); // 400ms 롱프레스
   }
-  
+
   function handleTouchMove(e: React.TouchEvent) {
     if (!isDraggingTouch || touchDragIndex.current === null) {
       // 롱프레스 전에 움직이면 타이머 취소
@@ -239,15 +324,15 @@ export function AttendanceSheet({
       return;
     }
     e.preventDefault();
-  
+
     const touch = e.touches[0];
     const elements = document.elementsFromPoint(touch.clientX, touch.clientY);
     const liEl = elements.find((el) => el.getAttribute("data-student-index") !== null);
     if (!liEl) return;
-  
+
     const targetIndex = Number(liEl.getAttribute("data-student-index"));
     if (targetIndex === touchDragIndex.current) return;
-  
+
     const next = [...orderedStudents];
     const [moved] = next.splice(touchDragIndex.current, 1);
     next.splice(targetIndex, 0, moved);
@@ -255,7 +340,7 @@ export function AttendanceSheet({
     touchDragIndex.current = targetIndex;
     setDragIndex(targetIndex);
   }
-  
+
   function handleTouchEnd() {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
     if (isDraggingTouch) {
@@ -277,53 +362,76 @@ export function AttendanceSheet({
       }));
       const result = await saveAttendance(groupId, weekDate, records);
       setMessage(result.ok ? "Saved!" : result.error ?? "Save failed");
+      // 이번 주가 올해 첫 기록이면 출석률 분모에 바로 반영
+      if (result.ok) {
+        setWeekList((prev) =>
+          prev.includes(weekDate) ? prev : [...prev, weekDate].sort((a, b) => b.localeCompare(a))
+        );
+      }
     });
   }
 
+  function openAddForm() {
+    // 방문(G) · 신규(N) 반에서 추가할 때는 첫 방문일 기본값을 오늘로
+    setNewFirstVisit(groupId === "G" || groupId === "N" ? today : "");
+    setShowAddForm(true);
+  }
+
   function handleAddStudent() {
-  if (!newName.trim()) return;
-  startTransition(async () => {
-    const result = await addStudent(
-      groupId,
-      newName.trim(),
-      newGrade.trim() || undefined,
-      newDob || undefined,
-      newContact.trim() || undefined
-    );
-    if (result.ok && result.student) {
-      setOrderedStudents((prev) => [...prev, result.student! as Student]);
-      setStatuses((prev) => ({ ...prev, [result.student!.id]: DEFAULT_STATUS }));
-    }
-    setNewName("");
-    setNewGrade("");
-    setNewDob("");
-    setNewContact("");
-    setShowAddForm(false);
-  });
-}
+    if (!newName.trim()) return;
+    startTransition(async () => {
+      const result = await addStudent(
+        groupId,
+        newName.trim(),
+        newGrade.trim() || undefined,
+        newDob || undefined,
+        newContact.trim() || undefined,
+        newFirstVisit || null
+      );
+      if (result.ok && result.student) {
+        setOrderedStudents((prev) => [...prev, result.student! as Student]);
+        setStatuses((prev) => ({ ...prev, [result.student!.id]: DEFAULT_STATUS }));
+      }
+      setNewName("");
+      setNewGrade("");
+      setNewDob("");
+      setNewFirstVisit("");
+      setNewContact("");
+      setShowAddForm(false);
+    });
+  }
 
   function handleRemoveStudent(studentId: string) {
-  if (!confirm("Remove this person from the group?")) return;
-  startTransition(async () => {
-    const result = await removeStudent(studentId, groupId);
-    if (result.ok) {
-      setOrderedStudents((prev) => prev.filter((s) => s.id !== studentId));
-      setStatuses((prev) => {
-        const next = { ...prev };
-        delete next[studentId];
-        return next;
-      });
-    }
-  });
-}
+    if (!confirm("Remove this person from the group?")) return;
+    startTransition(async () => {
+      const result = await removeStudent(studentId, groupId);
+      if (result.ok) {
+        setOrderedStudents((prev) => prev.filter((s) => s.id !== studentId));
+        setStatuses((prev) => {
+          const next = { ...prev };
+          delete next[studentId];
+          return next;
+        });
+        if (sheetStudentId === studentId) setSheetStudentId(null);
+      }
+    });
+  }
+
   function handleStudentUpdated(updated: Student) {
-  setOrderedStudents((prev) =>
-    prev.map((s) => (s.id === updated.id ? updated : s))
-  );
-}
+    setOrderedStudents((prev) =>
+      prev.map((s) => (s.id === updated.id ? updated : s))
+    );
+  }
+
   function handleStudentMoved(studentId: string) {
-  setOrderedStudents((prev) => prev.filter((s) => s.id !== studentId));
-}
+    setOrderedStudents((prev) => prev.filter((s) => s.id !== studentId));
+    if (sheetStudentId === studentId) setSheetStudentId(null);
+  }
+
+  const sheetStudent = sheetStudentId
+    ? orderedStudents.find((s) => s.id === sheetStudentId) ?? null
+    : null;
+
   return (
     <div>
       {/* 출석 요약 헤더 */}
@@ -349,21 +457,30 @@ export function AttendanceSheet({
 
       {/* 학생 목록 */}
       <ul className="space-y-2">
-        {orderedStudents.map((student, index) =>
-          editingId === student.id ? (
-            <li key={student.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
-              <StudentEditForm
-                student={student}
-                groupId={groupId}
-                onCancel={() => setEditingId(null)}
-                onSaved={handleStudentUpdated}
-                onMoved={handleStudentMoved}
-                allGroups={allGroups}
-                isPending={isPending}
-                startTransition={startTransition}
-              />
-            </li>
-          ) : (
+        {orderedStudents.map((student, index) => {
+          if (editingId === student.id) {
+            return (
+              <li key={student.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
+                <StudentEditForm
+                  student={student}
+                  groupId={groupId}
+                  onCancel={() => setEditingId(null)}
+                  onSaved={handleStudentUpdated}
+                  onMoved={handleStudentMoved}
+                  allGroups={allGroups}
+                  isPending={isPending}
+                  startTransition={startTransition}
+                />
+              </li>
+            );
+          }
+
+          const stat = isTeacherGroup ? null : statFor(student);
+          const totalTalent = stat
+            ? stat.presentCount + sumTalentLogs(logsFor(student.id))
+            : 0;
+
+          return (
             <li
               key={student.id}
               data-student-index={index}
@@ -379,9 +496,9 @@ export function AttendanceSheet({
               }`}
               style={{ touchAction: isDraggingTouch ? "none" : "auto" }}
             >
-              <div className="mb-2.5 flex items-center gap-2">
+              <div className="mb-2.5 flex items-start gap-2">
                 {/* 드래그 핸들 */}
-                <span className="cursor-grab shrink-0 text-stone-300 active:cursor-grabbing">
+                <span className="mt-0.5 cursor-grab shrink-0 text-stone-300 active:cursor-grabbing">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
                   </svg>
@@ -392,7 +509,9 @@ export function AttendanceSheet({
                 </span>
                 {/* 이름/학년/연락처 */}
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-stone-800">{student.name}</p>
+                  <p className="font-medium text-stone-800">
+                    {formatStudentDisplayName(student.name)}
+                  </p>
                   {(student.grade || student.dob) && (
                     <p className="text-xs font-semibold text-stone-600">
                       {student.grade && gradeLabel(student.grade)}
@@ -408,6 +527,39 @@ export function AttendanceSheet({
                     >
                       {student.contactInfo}
                     </a>
+                  )}
+
+                  {/* 출석률 · 달란트 · 첫 방문일 배지 (교사 반은 숨김) */}
+                  {stat && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSheetStudentId(student.id)}
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold ring-1 ring-stone-200 hover:bg-stone-50"
+                      >
+                        <span className="text-stone-400">출석</span>
+                        <span className={rateTextColor(stat.percentage)}>
+                          {stat.percentage === null ? "-" : `${stat.percentage}%`}
+                        </span>
+                        <span className="font-normal text-stone-400">
+                          ({stat.presentCount}/{stat.eligibleWeeks})
+                        </span>
+                      </button>
+                      {talentAvailable && (
+                        <button
+                          type="button"
+                          onClick={() => setSheetStudentId(student.id)}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100"
+                        >
+                          ⭐ {totalTalent}
+                        </button>
+                      )}
+                      {student.firstVisitDate && (
+                        <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 ring-1 ring-sky-100">
+                          첫 방문 {student.firstVisitDate}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
                 {/* Edit/Remove 버튼 */}
@@ -447,8 +599,8 @@ export function AttendanceSheet({
                 ))}
               </div>
             </li>
-          )
-        )}
+          );
+        })}
       </ul>
 
       {/* 추가 폼 */}
@@ -474,12 +626,40 @@ export function AttendanceSheet({
                 </option>
               ))}
             </select>
-            <input
-              type="date"
-              value={newDob}
-              onChange={(e) => setNewDob(e.target.value)}
-              className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
-            />
+            <div>
+              <p className="mb-1 text-[11px] font-medium text-stone-500">생년월일 (선택)</p>
+              <input
+                type="date"
+                value={newDob}
+                onChange={(e) => setNewDob(e.target.value)}
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+              />
+            </div>
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <p className="text-[11px] font-medium text-stone-500">첫 방문일 (시작일)</p>
+                {newFirstVisit && (
+                  <button
+                    type="button"
+                    onClick={() => setNewFirstVisit("")}
+                    className="text-[11px] font-medium text-stone-400 underline hover:text-stone-600"
+                  >
+                    비우기
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                value={newFirstVisit}
+                onChange={(e) => setNewFirstVisit(e.target.value)}
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
+              />
+              <p className="mt-1 text-[11px] text-stone-400">
+                {groupId === "G" || groupId === "N"
+                  ? "방문·신규 반은 오늘 날짜가 자동으로 들어가요. 비워도 됩니다."
+                  : "비워 두어도 돼요. 넣으면 그 날짜 이후 주수부터 출석률에 들어가요."}
+              </p>
+            </div>
             <input
               type="tel"
               value={newContact}
@@ -487,7 +667,7 @@ export function AttendanceSheet({
               placeholder="010-0000-0000"
               className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
             />
-            
+
             <div className="flex gap-2">
               <button
                 type="button"
@@ -509,7 +689,7 @@ export function AttendanceSheet({
         ) : (
           <button
             type="button"
-            onClick={() => setShowAddForm(true)}
+            onClick={openAddForm}
             className="w-full rounded-xl border border-dashed border-stone-300 py-2.5 text-sm font-medium text-stone-500 hover:bg-stone-100"
           >
             + Add Person
@@ -531,6 +711,23 @@ export function AttendanceSheet({
       >
         {isPending ? "Saving…" : "Save Attendance"}
       </button>
+
+      {/* 학생 상세 · 달란트 바텀시트 */}
+      {sheetStudent && (
+        <StudentDetailSheet
+          key={sheetStudent.id}
+          student={sheetStudent}
+          stat={statFor(sheetStudent)}
+          logs={logsFor(sheetStudent.id)}
+          year={year}
+          today={today}
+          groupId={groupId}
+          talentAvailable={talentAvailable}
+          onClose={() => setSheetStudentId(null)}
+          onLogAdded={handleLogAdded}
+          onLogDeleted={handleLogDeleted}
+        />
+      )}
     </div>
   );
 }

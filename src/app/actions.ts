@@ -2,8 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
+import { isMissingColumnError, isMissingTableError } from "@/lib/data";
 import { nextGradeValue } from "@/lib/grades";
-import type { AttendanceStatus } from "@/lib/types";
+import type { AttendanceStatus, TalentLog } from "@/lib/types";
+
+function revalidateStudentViews(groupId?: string) {
+  if (groupId) revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/");
+  revalidatePath("/report");
+  revalidatePath("/offering");
+}
 
 export async function saveAttendance(
   groupId: string,
@@ -28,6 +36,7 @@ export async function saveAttendance(
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/offering");
   revalidatePath("/");
+  revalidatePath("/report");
   return { ok: true };
 }
 
@@ -44,6 +53,7 @@ export async function saveOffering(
   );
   if (error) return { ok: false, error: error.message };
   revalidatePath("/offering");
+  revalidatePath("/report");
   return { ok: true };
 }
 
@@ -52,8 +62,21 @@ export async function addStudent(
   name: string,
   grade?: string,
   dob?: string,
-  contactInfo?: string
-): Promise<{ ok: boolean; error?: string; student?: { id: string; groupId: string; name: string; grade: string | null; dob: string | null; contactInfo: string | null } }> {
+  contactInfo?: string,
+  firstVisitDate?: string | null
+): Promise<{
+  ok: boolean;
+  error?: string;
+  student?: {
+    id: string;
+    groupId: string;
+    name: string;
+    grade: string | null;
+    dob: string | null;
+    contactInfo: string | null;
+    firstVisitDate: string | null;
+  };
+}> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   const supabase = getSupabase();
 
@@ -67,23 +90,35 @@ export async function addStudent(
 
   const maxOrder = existing?.[0]?.sort_order ?? 0;
 
-  const { data, error } = await supabase
+  const baseRow = {
+    group_id: groupId,
+    name,
+    grade: grade ?? null,
+    dob: dob ?? null,
+    contact_info: contactInfo ?? null,
+    sort_order: maxOrder + 1,
+  };
+  const wantsFirstVisit = firstVisitDate !== undefined;
+  const visitValue = firstVisitDate ? firstVisitDate : null;
+
+  let query = supabase
     .from("students")
-    .insert([{
-      group_id: groupId,
-      name,
-      grade: grade ?? null,
-      dob: dob ?? null,
-      contact_info: contactInfo ?? null,
-      sort_order: maxOrder + 1,
-    }])
+    .insert([wantsFirstVisit ? { ...baseRow, first_visit_date: visitValue } : baseRow])
     .select()
     .single();
+  let { data, error } = await query;
+
+  // SQL 마이그레이션 전(first_visit_date 컬럼 없음)에도 추가는 되게
+  if (error && wantsFirstVisit && isMissingColumnError(error, "first_visit_date")) {
+    query = supabase.from("students").insert([baseRow]).select().single();
+    const retry = await query;
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/");
+  revalidateStudentViews(groupId);
   return {
     ok: true,
     student: {
@@ -93,6 +128,7 @@ export async function addStudent(
       grade: data.grade,
       dob: data.dob,
       contactInfo: data.contact_info,
+      firstVisitDate: data.first_visit_date ?? null,
     },
   };
 }
@@ -116,6 +152,7 @@ export async function moveStudent(
 
   const maxOrder = existing?.[0]?.sort_order ?? 0;
 
+  // group_id·sort_order만 바꿔요. first_visit_date(첫 방문일)는 절대 건드리지 않아 반이 바뀌어도 그대로 보존됩니다.
   const { error } = await supabase
     .from("students")
     .update({ group_id: toGroupId, sort_order: maxOrder + 1 })
@@ -125,6 +162,7 @@ export async function moveStudent(
   revalidatePath(`/groups/${fromGroupId}`);
   revalidatePath(`/groups/${toGroupId}`);
   revalidatePath("/");
+  revalidatePath("/report");
   return { ok: true };
 }
 
@@ -139,6 +177,7 @@ export async function removeStudent(
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/");
+  revalidatePath("/report");
   return { ok: true };
 }
 
@@ -240,22 +279,112 @@ export async function updateStudent(
   name: string,
   grade?: string,
   dob?: string,
-  contactInfo?: string
+  contactInfo?: string,
+  firstVisitDate?: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   const supabase = getSupabase();
-  const { error } = await supabase
-    .from("students")
-    .update({
-      name,
-      grade: grade ?? null,
-      dob: dob ?? null,
-      contact_info: contactInfo ?? null,
-    })
-    .eq("id", id);
+
+  const patch: Record<string, unknown> = {
+    name,
+    grade: grade ?? null,
+    dob: dob ?? null,
+    contact_info: contactInfo ?? null,
+  };
+
+  const wantsFirstVisit = firstVisitDate !== undefined;
+  if (wantsFirstVisit) {
+    patch.first_visit_date = firstVisitDate ? firstVisitDate : null;
+  }
+
+  let { error } = await supabase.from("students").update(patch).eq("id", id);
+
+  // SQL 마이그레이션 전(first_visit_date 컬럼 없음): 첫 방문일만 빼고 나머지 필드는 저장되게
+  if (error && wantsFirstVisit && isMissingColumnError(error, "first_visit_date")) {
+    const { first_visit_date: _ignored, ...rest } = patch;
+    void _ignored;
+    const retry = await supabase.from("students").update(rest).eq("id", id);
+    error = retry.error;
+  }
+
   if (error) return { ok: false, error: error.message };
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/");
+  revalidateStudentViews(groupId);
+  return { ok: true };
+}
+
+export async function addTalentLog(
+  studentId: string,
+  groupId: string,
+  logDate: string,
+  amount: number,
+  reason?: string
+): Promise<{ ok: boolean; error?: string; log?: TalentLog }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  if (!studentId) return { ok: false, error: "학생을 찾을 수 없어요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) {
+    return { ok: false, error: "날짜를 확인해 주세요." };
+  }
+  const value = Math.trunc(Number(amount));
+  if (!Number.isFinite(value) || value === 0) {
+    return { ok: false, error: "1 이상(또는 -1 이하)의 개수를 넣어 주세요." };
+  }
+
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("talent_logs")
+    .insert([
+      {
+        student_id: studentId,
+        log_date: logDate,
+        amount: value,
+        reason: reason?.trim() ? reason.trim() : null,
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) {
+    if (isMissingTableError(error, "talent_logs")) {
+      return {
+        ok: false,
+        error: "달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  revalidateStudentViews(groupId);
+  return {
+    ok: true,
+    log: {
+      id: data.id,
+      studentId: data.student_id,
+      logDate: data.log_date,
+      amount: data.amount,
+      reason: data.reason,
+      createdAt: data.created_at ?? null,
+    },
+  };
+}
+
+export async function deleteTalentLog(
+  id: string,
+  groupId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  if (!id) return { ok: false, error: "기록을 찾을 수 없어요." };
+  const supabase = getSupabase();
+  const { error } = await supabase.from("talent_logs").delete().eq("id", id);
+  if (error) {
+    if (isMissingTableError(error, "talent_logs")) {
+      return {
+        ok: false,
+        error: "달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+  revalidateStudentViews(groupId);
   return { ok: true };
 }
 

@@ -1,5 +1,20 @@
+import { formatStudentDisplayName } from "./display-name";
 import { getGroupStyle } from "./group-styles";
+import { groupOrderIndex, groupShortLabel, isTeacherGroup } from "./groups";
 import { getSupabase, isSupabaseConfigured } from "./supabase/client";
+import { getKstToday } from "./dates";
+import { computeStudentStat, sumTalentLogs, averageRate } from "./attendance";
+import type { AttendanceDay, AttendanceDayStatus } from "./attendance";
+import {
+  gradeValueAndLabel,
+  isIncludedInAcademicReport,
+  type OfferingMonthRow,
+  type OfferingSummary,
+  type OfferingWeekRow,
+  type ReportData,
+  type ReportGroupSummary,
+  type ReportStudentRow,
+} from "./report";
 import type {
   AttendanceRecord,
   AttendanceStatus,
@@ -7,6 +22,7 @@ import type {
   GroupId,
   Notice,
   Student,
+  TalentLog,
   WeeklyOffering,
 } from "./types";
 
@@ -30,6 +46,7 @@ type DbStudent = {
   grade: string | null;
   dob: string | null;
   contact_info: string | null;
+  first_visit_date?: string | null;
   sort_order: number;
 };
 
@@ -52,17 +69,35 @@ type DbAttendance = {
   status: AttendanceStatus;
 };
 
+type DbTalentLog = {
+  id: string;
+  student_id: string;
+  log_date: string;
+  amount: number;
+  reason: string | null;
+  created_at?: string | null;
+};
+
+type ActiveStudentRow = {
+  id: string;
+  group_id: string;
+  name: string;
+  grade: string | null;
+  first_visit_date: string | null;
+  sort_order: number;
+};
+
 function toGroup(row: DbGroup, studentCount: number, teacherCount = 0): Group {
   const style = getGroupStyle(row.id);
-  const isTeacherGroup = row.id === "TEACHER";
+  const isTeacherGrp = row.id === "TEACHER";
   return {
     id: row.id as GroupId,
     name: row.name,
     teacher: row.teacher,
     studentCount,
     teacherCount,
-    badgeLabel: isTeacherGroup ? "T" : row.id,
-    memberLabel: isTeacherGroup ? "teachers" : "students",
+    badgeLabel: isTeacherGrp ? "T" : row.id,
+    memberLabel: isTeacherGrp ? "teachers" : "students",
     ...style,
   };
 }
@@ -75,6 +110,18 @@ function toStudent(row: DbStudent): Student {
     grade: row.grade,
     dob: row.dob,
     contactInfo: row.contact_info,
+    firstVisitDate: row.first_visit_date ?? null,
+  };
+}
+
+function toTalentLog(row: DbTalentLog): TalentLog {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    logDate: row.log_date,
+    amount: row.amount,
+    reason: row.reason,
+    createdAt: row.created_at ?? null,
   };
 }
 
@@ -86,6 +133,26 @@ function toNotice(row: DbNotice): Notice {
     description: row.description,
     type: row.type,
   };
+}
+
+/** PGRST204(스키마 캐시에 컬럼 없음)·42703(컬럼 없음) 감지 — 마이그레이션 전에도 앱이 죽지 않게 */
+export function isMissingColumnError(error: unknown, column: string): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  if (!e) return false;
+  const message = e.message ?? "";
+  if (e.code === "42703" || e.code === "PGRST204") {
+    return new RegExp(column, "i").test(message);
+  }
+  return new RegExp(column, "i").test(message) && /column|schema cache/i.test(message);
+}
+
+/** 42P01(테이블 없음)·PGRST205(스키마 캐시에 테이블 없음) 감지 */
+export function isMissingTableError(error: unknown, table: string): boolean {
+  const e = error as { code?: string; message?: string; details?: string } | null;
+  if (!e) return false;
+  if (e.code === "42P01" || e.code === "PGRST205") return true;
+  const text = `${e.message ?? ""} ${e.details ?? ""}`;
+  return new RegExp(table, "i").test(text) && /schema cache|could not find the table|does not exist/i.test(text);
 }
 
 async function fetchGroupsOnce(): Promise<Group[]> {
@@ -132,8 +199,6 @@ export async function fetchGroupById(groupId: string): Promise<Group | null> {
 
   return toGroup(groupRow as DbGroup, (students ?? []).length);
 }
-
-
 
 export async function fetchStudentsByGroup(groupId: string): Promise<Student[]> {
   if (!isSupabaseConfigured()) return [];
@@ -295,9 +360,17 @@ export type StudentAttendanceStat = {
   studentId: string;
   name: string;
   groupId: string;
+  firstVisitDate: string | null;
   presentCount: number;
-  totalWeeks: number;
-  percentage: number;
+  absentCount: number;
+  noRecordCount: number;
+  /** 출석률 분모 (첫 방문일 이후 기록 주수) */
+  eligibleWeeks: number;
+  /** 해당 연도 전체 기록 주수 */
+  allWeeks: number;
+  excludedWeeks: number;
+  /** eligibleWeeks가 0이면 null */
+  percentage: number | null;
   history: AttendanceDayRecord[];
 };
 
@@ -307,27 +380,148 @@ export type GroupAttendanceStat = {
   students: StudentAttendanceStat[];
 };
 
-async function fetchAllAttendanceRows(startDate: string, endDate: string) {
+type AttendanceRow = {
+  student_id: string;
+  week_date: string;
+  status: string;
+  member_type?: string | null;
+};
+
+async function fetchAllAttendanceRows(startDate: string, endDate: string): Promise<AttendanceRow[]> {
   const supabase = getSupabase();
   const pageSize = 1000;
-  const rows: { student_id: string; week_date: string; status: string }[] = [];
+  const rows: AttendanceRow[] = [];
 
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
       .from("attendance_records")
-      .select("student_id, week_date, status")
+      .select("student_id, week_date, status, member_type")
       .gte("week_date", startDate)
       .lte("week_date", endDate)
       .order("week_date")
       .order("student_id")
       .range(from, from + pageSize - 1);
     if (error) throw error;
-    rows.push(...(data ?? []));
+    rows.push(...((data ?? []) as AttendanceRow[]));
     if (!data || data.length < pageSize) break;
   }
   return rows;
 }
 
+/**
+ * 활성 학생 전원 (교사 반 포함). first_visit_date 컬럼이 아직 없으면(PGRST204/42703)
+ * 컬럼 없이 다시 조회해 null로 채워요. (SQL 실행 전에도 앱이 죽지 않게)
+ */
+async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = getSupabase();
+
+  const full = await supabase
+    .from("students")
+    .select("id, group_id, name, grade, first_visit_date, sort_order")
+    .eq("active", true)
+    .order("sort_order");
+
+  if (!full.error) {
+    return ((full.data ?? []) as ActiveStudentRow[]).map((s) => ({
+      ...s,
+      first_visit_date: s.first_visit_date ?? null,
+    }));
+  }
+
+  if (isMissingColumnError(full.error, "first_visit_date")) {
+    const fallback = await supabase
+      .from("students")
+      .select("id, group_id, name, grade, sort_order")
+      .eq("active", true)
+      .order("sort_order");
+    if (fallback.error) throw fallback.error;
+    return ((fallback.data ?? []) as Omit<ActiveStudentRow, "first_visit_date">[]).map((s) => ({
+      ...s,
+      first_visit_date: null,
+    }));
+  }
+
+  throw full.error;
+}
+
+/** 해당 연도 출석 기록 주일 (최근 날짜 먼저) — 전체 출석 기록 기준 */
+export async function fetchYearWeeks(year: number): Promise<string[]> {
+  if (!isSupabaseConfigured()) return [];
+  const records = await fetchAllAttendanceRows(`${year}-01-01`, `${year}-12-31`);
+  return Array.from(new Set(records.map((r) => r.week_date))).sort((a, b) => b.localeCompare(a));
+}
+
+/**
+ * 반 출석 페이지용: 해당 연도 주일 목록 + 반 학생들의 주일별 출석 상태.
+ * 출석률을 클라이언트에서 바로 계산(첫 방문일 변경·신규 학생 추가에도 즉시 반영)하기 위해 원본만 전달.
+ */
+export async function fetchGroupYearAttendance(
+  year: number,
+  studentIds: string[]
+): Promise<{
+  weeks: string[];
+  statusByStudent: Record<string, Record<string, AttendanceStatus>>;
+}> {
+  if (!isSupabaseConfigured()) return { weeks: [], statusByStudent: {} };
+
+  const records = await fetchAllAttendanceRows(`${year}-01-01`, `${year}-12-31`);
+  const idSet = new Set(studentIds);
+  const weekSet = new Set<string>();
+  const statusByStudent: Record<string, Record<string, AttendanceStatus>> = {};
+
+  records.forEach((r) => {
+    weekSet.add(r.week_date);
+    if (idSet.has(r.student_id)) {
+      if (!statusByStudent[r.student_id]) statusByStudent[r.student_id] = {};
+      statusByStudent[r.student_id][r.week_date] = r.status as AttendanceStatus;
+    }
+  });
+
+  const weeks = Array.from(weekSet).sort((a, b) => b.localeCompare(a));
+  return { weeks, statusByStudent };
+}
+
+/**
+ * 학생별 달란트 기록 조회.
+ * talent_logs 테이블이 아직 없으면(42P01/PGRST205) 빈 배열 + available:false 로 돌려요.
+ */
+export async function fetchTalentLogs(
+  studentIds: string[]
+): Promise<{ logs: TalentLog[]; available: boolean }> {
+  if (!isSupabaseConfigured() || studentIds.length === 0) {
+    return { logs: [], available: true };
+  }
+  const supabase = getSupabase();
+  const logs: TalentLog[] = [];
+  const chunkSize = 40;
+
+  for (let i = 0; i < studentIds.length; i += chunkSize) {
+    const chunk = studentIds.slice(i, i + chunkSize);
+    const { data, error } = await supabase
+      .from("talent_logs")
+      .select("id, student_id, log_date, amount, reason, created_at")
+      .in("student_id", chunk)
+      .order("log_date", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      if (isMissingTableError(error, "talent_logs")) {
+        return { logs: [], available: false };
+      }
+      console.error("fetchTalentLogs error", error);
+      return { logs: [], available: false };
+    }
+    logs.push(...((data ?? []) as DbTalentLog[]).map(toTalentLog));
+  }
+
+  logs.sort(
+    (a, b) =>
+      b.logDate.localeCompare(a.logDate) ||
+      (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+  );
+  return { logs, available: true };
+}
 
 export async function fetchYearlyAttendanceStats(
   year: number
@@ -338,24 +532,18 @@ export async function fetchYearlyAttendanceStats(
   const startDate = `${year}-01-01`;
   const endDate = `${year}-12-31`;
 
-  const [
-    { data: groups, error: groupsError },
-    { data: students, error: studentsError },
-    records,
-  ] = await Promise.all([
+  const [{ data: groups, error: groupsError }, students, records] = await Promise.all([
     supabase.from("groups").select("id, name").order("sort_order"),
-    supabase.from("students").select("id, name, group_id").eq("active", true).order("sort_order"),
+    fetchActiveStudentsSafe(),
     fetchAllAttendanceRows(startDate, endDate),
   ]);
 
   if (groupsError) throw groupsError;
-  if (studentsError) throw studentsError;
 
   // 올해 기록이 있는 모든 주 (최근 날짜가 먼저)
   const allWeeks = Array.from(new Set(records.map((r) => r.week_date))).sort((a, b) =>
     b.localeCompare(a)
   );
-  const totalWeeks = allWeeks.length;
 
   // 학생별 · 주별 상태
   const statusMap: Record<string, Record<string, "present" | "absent">> = {};
@@ -365,29 +553,28 @@ export async function fetchYearlyAttendanceStats(
   });
 
   return (groups ?? [])
-    .filter((g) => g.id !== "TEACHER")
+    .filter((g) => !isTeacherGroup(g.id))
     .map((g) => {
-      const groupStudents = (students ?? [])
+      const groupStudents = students
         .filter((s) => s.group_id === g.id)
         .map((s) => {
-          const history: AttendanceDayRecord[] = allWeeks.map((date) => ({
-            date,
-            status: statusMap[s.id]?.[date] ?? null,
-          }));
-          const presentCount = history.filter((h) => h.status === "present").length;
-          const percentage =
-            totalWeeks > 0 ? Math.round((presentCount / totalWeeks) * 100) : 0;
+          const stat = computeStudentStat(allWeeks, statusMap[s.id], s.first_visit_date ?? null);
           return {
             studentId: s.id,
-            name: s.name,
+            name: formatStudentDisplayName(s.name),
             groupId: g.id,
-            presentCount,
-            totalWeeks,
-            percentage,
-            history,
+            firstVisitDate: s.first_visit_date ?? null,
+            presentCount: stat.presentCount,
+            absentCount: stat.absentCount,
+            noRecordCount: stat.noRecordCount,
+            eligibleWeeks: stat.eligibleWeeks,
+            allWeeks: stat.totalWeeks,
+            excludedWeeks: stat.excludedWeeks,
+            percentage: stat.percentage,
+            history: stat.history as AttendanceDayRecord[],
           };
         })
-        .sort((a, b) => b.percentage - a.percentage);
+        .sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1));
 
       return {
         groupId: g.id,
@@ -395,6 +582,303 @@ export async function fetchYearlyAttendanceStats(
         students: groupStudents,
       };
     });
+}
+
+function emptyOfferingSummary(year: number): OfferingSummary {
+  const months: OfferingMonthRow[] = Array.from({ length: 12 }, (_, i) => {
+    const mm = String(i + 1).padStart(2, "0");
+    return {
+      month: `${year}-${mm}`,
+      monthLabel: `${i + 1}월`,
+      avgAttendance: null,
+      offering: null,
+      offeringWeeks: 0,
+      attendanceWeeks: 0,
+    };
+  });
+  return {
+    year,
+    months,
+    weeks: [],
+    totalOffering: 0,
+    offeringMonthCount: 0,
+    offeringMonthAvg: null,
+    offeringWeekCount: 0,
+    attendanceWeekCount: 0,
+    weeklyAvgAttendance: null,
+    rangeStart: null,
+    rangeEnd: null,
+  };
+}
+
+function buildOfferingSummary(
+  year: number,
+  records: AttendanceRow[],
+  offerings: { week_date: string; amount: number }[]
+): OfferingSummary {
+  const monthPrefix = String(year);
+
+  type WeekAgg = {
+    studentPresent: number;
+    studentTotal: number;
+    teacherPresent: number;
+    teacherTotal: number;
+  };
+  const weekAgg = new Map<string, WeekAgg>();
+  for (const r of records) {
+    if (!r.week_date.startsWith(monthPrefix)) continue;
+    let agg = weekAgg.get(r.week_date);
+    if (!agg) {
+      agg = { studentPresent: 0, studentTotal: 0, teacherPresent: 0, teacherTotal: 0 };
+      weekAgg.set(r.week_date, agg);
+    }
+    const isTeacher = r.member_type === "teacher";
+    if (isTeacher) {
+      agg.teacherTotal++;
+      if (r.status === "present") agg.teacherPresent++;
+    } else {
+      agg.studentTotal++;
+      if (r.status === "present") agg.studentPresent++;
+    }
+  }
+
+  const offeringByWeek = new Map<string, number>();
+  for (const o of offerings) {
+    if (!o.week_date.startsWith(monthPrefix)) continue;
+    offeringByWeek.set(o.week_date, (offeringByWeek.get(o.week_date) ?? 0) + o.amount);
+  }
+
+  // 기록이 있는 주일 사이의 빈 주일(기록 자체가 없는 주)도 빠지지 않도록 일요일 간격을 채워요.
+  const sortedWeekDates = Array.from(
+    new Set([...weekAgg.keys(), ...offeringByWeek.keys()])
+  ).sort((a, b) => a.localeCompare(b));
+  const weekDates = fillSundayRange(sortedWeekDates);
+
+  const weeks: OfferingWeekRow[] = weekDates.map((date, index) => {
+    const agg = weekAgg.get(date);
+    return {
+      weekDate: date,
+      weekNo: index + 1,
+      studentPresent: agg ? agg.studentPresent : null,
+      studentTotal: agg ? agg.studentTotal : null,
+      teacherPresent: agg ? agg.teacherPresent : null,
+      teacherTotal: agg ? agg.teacherTotal : null,
+      totalPresent: agg ? agg.studentPresent + agg.teacherPresent : null,
+      offering: offeringByWeek.has(date) ? (offeringByWeek.get(date) as number) : null,
+    };
+  });
+
+  const months: OfferingMonthRow[] = Array.from({ length: 12 }, (_, i) => {
+    const mm = String(i + 1).padStart(2, "0");
+    const key = `${year}-${mm}`;
+    const monthWeeks = weeks.filter((w) => w.weekDate.startsWith(key));
+    const offWeeks = monthWeeks.filter((w) => w.offering !== null);
+    const attWeeks = monthWeeks.filter((w) => w.totalPresent !== null);
+    return {
+      month: key,
+      monthLabel: `${i + 1}월`,
+      avgAttendance:
+        attWeeks.length > 0
+          ? Math.round(
+              attWeeks.reduce((sum, w) => sum + (w.totalPresent ?? 0), 0) / attWeeks.length
+            )
+          : null,
+      offering:
+        offWeeks.length > 0
+          ? offWeeks.reduce((sum, w) => sum + (w.offering ?? 0), 0)
+          : null,
+      offeringWeeks: offWeeks.length,
+      attendanceWeeks: attWeeks.length,
+    };
+  });
+
+  const totalOffering = offerings
+    .filter((o) => o.week_date.startsWith(monthPrefix))
+    .reduce((sum, o) => sum + o.amount, 0);
+  const offeringMonths = months.filter((m) => m.offering !== null);
+  const offeringMonthAvg =
+    offeringMonths.length > 0 ? Math.round(totalOffering / offeringMonths.length) : null;
+
+  const attWeeksAll = weeks.filter((w) => w.totalPresent !== null);
+  const weeklyAvgAttendance =
+    attWeeksAll.length > 0
+      ? Math.round(
+          (attWeeksAll.reduce((sum, w) => sum + (w.totalPresent ?? 0), 0) / attWeeksAll.length) *
+            10
+        ) / 10
+      : null;
+
+  return {
+    year,
+    months,
+    weeks,
+    totalOffering,
+    offeringMonthCount: offeringMonths.length,
+    offeringMonthAvg,
+    offeringWeekCount: offerings.filter((o) => o.week_date.startsWith(monthPrefix)).length,
+    attendanceWeekCount: attWeeksAll.length,
+    weeklyAvgAttendance,
+    rangeStart: weekDates[0] ?? null,
+    rangeEnd: weekDates[weekDates.length - 1] ?? null,
+  };
+}
+
+/** /report 4개 탭 + 엑셀 다운로드용 전체 데이터 */
+export async function fetchReportData(year: number): Promise<ReportData> {
+  if (!isSupabaseConfigured()) {
+    return {
+      year,
+      generatedAt: getKstToday(),
+      talentAvailable: true,
+      students: [],
+      groups: [],
+      offering: emptyOfferingSummary(year),
+      weeks: [],
+    };
+  }
+
+  const supabase = getSupabase();
+  const start = `${year}-01-01`;
+  const end = `${year}-12-31`;
+
+  const [groupsRes, studentRows, records, offeringsRes] = await Promise.all([
+    supabase.from("groups").select("id, name, teacher, sort_order").order("sort_order"),
+    fetchActiveStudentsSafe(),
+    fetchAllAttendanceRows(start, end),
+    supabase
+      .from("offerings")
+      .select("week_date, amount")
+      .gte("week_date", start)
+      .lte("week_date", end)
+      .order("week_date"),
+  ]);
+
+  if (groupsRes.error) throw groupsRes.error;
+  if (offeringsRes.error) throw offeringsRes.error;
+
+  const groupRows = (groupsRes.data ?? []) as DbGroup[];
+  const groupById = new Map(groupRows.map((g) => [g.id, g]));
+
+  const weeksDesc = Array.from(new Set(records.map((r) => r.week_date))).sort((a, b) =>
+    b.localeCompare(a)
+  );
+
+  const statusMap: Record<string, Record<string, AttendanceStatus>> = {};
+  records.forEach((r) => {
+    if (!statusMap[r.student_id]) statusMap[r.student_id] = {};
+    statusMap[r.student_id][r.week_date] = r.status as AttendanceStatus;
+  });
+
+  // 교사 반(TEACHER)은 학생 통계·달란트 대상에서 제외
+  const studentDbRows = studentRows.filter((s) => !isTeacherGroup(s.group_id));
+
+  const { logs, available: talentAvailable } = await fetchTalentLogs(
+    studentDbRows.map((s) => s.id)
+  );
+  const talentByStudent: Record<string, TalentLog[]> = {};
+  logs.forEach((log) => {
+    if (!talentByStudent[log.studentId]) talentByStudent[log.studentId] = [];
+    talentByStudent[log.studentId].push(log);
+  });
+
+  const students: ReportStudentRow[] = studentDbRows.map((s) => {
+    const group = groupById.get(s.group_id);
+    const stat = computeStudentStat(weeksDesc, statusMap[s.id], s.first_visit_date ?? null);
+    const studentLogs = [...(talentByStudent[s.id] ?? [])].sort(
+      (a, b) =>
+        b.logDate.localeCompare(a.logDate) ||
+        (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+    );
+    const extraTalent = sumTalentLogs(studentLogs);
+    const attendanceTalent = stat.presentCount;
+    const gl = gradeValueAndLabel(s.grade ?? null);
+    const history: AttendanceDay[] = stat.history.map((h) => ({
+      date: h.date,
+      status: h.status as AttendanceDayStatus,
+    }));
+
+    return {
+      id: s.id,
+      rawName: s.name,
+      displayName: formatStudentDisplayName(s.name),
+      groupId: s.group_id,
+      groupName: group?.name ?? s.group_id,
+      groupShort: groupShortLabel(s.group_id),
+      teacher: group?.teacher ?? null,
+      gradeRaw: s.grade ?? null,
+      gradeValue: gl.gradeValue,
+      gradeNumber: gl.gradeNumber,
+      gradeLabel: gl.gradeLabel,
+      firstVisitDate: s.first_visit_date ?? null,
+      presentCount: stat.presentCount,
+      absentCount: stat.absentCount,
+      noRecordCount: stat.noRecordCount,
+      eligibleWeeks: stat.eligibleWeeks,
+      totalWeeks: stat.totalWeeks,
+      excludedWeeks: stat.excludedWeeks,
+      percentage: stat.percentage,
+      history,
+      attendanceTalent,
+      extraTalent,
+      totalTalent: attendanceTalent + extraTalent,
+      talentLogs: studentLogs,
+    };
+  });
+
+  const groups: ReportGroupSummary[] = groupRows
+    .filter((g) => !isTeacherGroup(g.id))
+    .map((g) => {
+      const rows = students.filter((s) => s.groupId === g.id);
+      const included = rows.filter(isIncludedInAcademicReport);
+      return {
+        id: g.id,
+        name: g.name,
+        short: groupShortLabel(g.id),
+        teacher: g.teacher,
+        sortOrder: g.sort_order,
+        activeStudents: rows.length,
+        includedCount: included.length,
+        includedAvgPct: averageRate(included.map((r) => r.percentage)),
+        allAvgPct: averageRate(rows.map((r) => r.percentage)),
+      };
+    })
+    .sort(
+      (a, b) => groupOrderIndex(a.id) - groupOrderIndex(b.id) || a.sortOrder - b.sortOrder
+    );
+
+  const offering = buildOfferingSummary(
+    year,
+    records,
+    ((offeringsRes.data ?? []) as { week_date: string; amount: number }[]).map((o) => ({
+      week_date: o.week_date,
+      amount: o.amount,
+    }))
+  );
+
+  return {
+    year,
+    generatedAt: getKstToday(),
+    talentAvailable,
+    students,
+    groups,
+    offering,
+    weeks: weeksDesc,
+  };
+}
+
+function fillSundayRange(sortedDates: string[]): string[] {
+  if (sortedDates.length === 0) return [];
+  const first = new Date(`${sortedDates[0]}T12:00:00Z`);
+  const last = new Date(`${sortedDates[sortedDates.length - 1]}T12:00:00Z`);
+  if (Number.isNaN(first.getTime()) || Number.isNaN(last.getTime())) return sortedDates;
+  const spanWeeks = Math.round((last.getTime() - first.getTime()) / (7 * 24 * 60 * 60 * 1000));
+  // 비정상적으로 먼 날짜(다른 해 등)는 원래 목록을 그대로
+  if (spanWeeks < 0 || spanWeeks > 60) return sortedDates;
+  const filled: string[] = [];
+  for (let week = 0; week <= spanWeeks; week++) {
+    filled.push(new Date(first.getTime() + week * 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  }
+  return filled;
 }
 
 export async function updateStudentSortOrder(
@@ -412,7 +896,6 @@ export async function updateStudentSortOrder(
   return { ok: true };
 }
 
-
 export async function fetchGroupIds(): Promise<{ id: string; name: string }[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
@@ -423,7 +906,6 @@ export async function fetchGroupIds(): Promise<{ id: string; name: string }[]> {
   if (error) throw error;
   return (data ?? []) as { id: string; name: string }[];
 }
-
 
 export async function fetchAttendanceCompletedGroups(
   weekDate: string
@@ -441,7 +923,6 @@ export async function fetchAttendanceCompletedGroups(
   return new Set((data ?? []).map((r) => r.group_id).filter(Boolean));
 }
 
-
 async function withRetry<T>(fn: () => Promise<T>, retries = 2, delayMs = 800): Promise<T> {
   let lastError: unknown;
   for (let i = 0; i <= retries; i++) {
@@ -454,4 +935,3 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2, delayMs = 800): P
   }
   throw lastError;
 }
-

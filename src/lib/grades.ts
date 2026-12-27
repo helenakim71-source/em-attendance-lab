@@ -52,3 +52,26 @@ export function nextGradeValue(raw: string | null | undefined): string | null {
     ? GRADE_OPTIONS[index + 1].value
     : null;
 }
+
+/** 학년 숫자 (Kinder=0, 1st=1 ... 9th=9, 10+=10). 못 알아보면 null */
+export function gradeNumber(raw: string | null | undefined): number | null {
+  const value = normalizeGrade(raw);
+  if (!value) return null;
+  const index = GRADE_OPTIONS.findIndex((o) => o.value === value);
+  return index >= 0 ? index : null;
+}
+
+/** 리포트용 한국어 학년 이름: 1st → "1학년", K → "Kinder", 10+ → "10학년+" */
+export function koreanGradeLabel(raw: string | null | undefined): string {
+  const n = gradeNumber(raw);
+  if (n === null) return "";
+  if (n === 0) return "Kinder";
+  if (n >= 10) return "10학년 이상";
+  return `${n}학년`;
+}
+
+/** 리포트 '1~6학년' 대상인지 (Grade 1~6) */
+export function isElementaryGrade(raw: string | null | undefined): boolean {
+  const n = gradeNumber(raw);
+  return n !== null && n >= 1 && n <= 6;
+}

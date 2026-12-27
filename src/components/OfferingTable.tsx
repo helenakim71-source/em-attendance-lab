@@ -27,13 +27,15 @@ function AttendanceStatSection({
     setOpenStudents((prev) => ({ ...prev, [studentId]: !prev[studentId] }));
   }
 
-  function getColor(pct: number) {
+  function getColor(pct: number | null) {
+    if (pct === null) return "text-stone-400";
     if (pct >= 80) return "text-emerald-600";
     if (pct >= 50) return "text-amber-500";
     return "text-red-500";
   }
 
-  function getBar(pct: number) {
+  function getBar(pct: number | null) {
+    if (pct === null) return "bg-stone-300";
     if (pct >= 80) return "bg-emerald-400";
     if (pct >= 50) return "bg-amber-400";
     return "bg-red-400";
@@ -53,20 +55,21 @@ function AttendanceStatSection({
           {currentYear} Attendance Stats
         </p>
         <p className="text-xs text-stone-400">
-          출석률 높은 순 · 그룹/이름을 눌러 펼치기
+          출석률 높은 순 · 첫 방문일 이후 주수 기준 · 그룹/이름을 눌러 펼치기
         </p>
       </div>
 
       <div className="divide-y divide-stone-100">
         {yearlyStats.map((group) => {
           const isOpen = openGroups[group.groupId] ?? false;
+          const ratedStudents = group.students.filter((s) => s.percentage !== null);
           const groupAvg =
-            group.students.length > 0
+            ratedStudents.length > 0
               ? Math.round(
-                  group.students.reduce((sum, s) => sum + s.percentage, 0) /
-                    group.students.length
+                  ratedStudents.reduce((sum, s) => sum + (s.percentage ?? 0), 0) /
+                    ratedStudents.length
                 )
-              : 0;
+              : null;
 
           return (
             <div key={group.groupId}>
@@ -85,7 +88,7 @@ function AttendanceStatSection({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`text-sm font-bold ${getColor(groupAvg)}`}>
-                    평균 {groupAvg}%
+                    평균 {groupAvg === null ? "-" : `${groupAvg}%`}
                   </span>
                   <svg
                     className={`h-4 w-4 text-stone-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -126,14 +129,16 @@ function AttendanceStatSection({
                                     {student.name}
                                   </span>
                                   <span className={`text-xs font-bold ${getColor(student.percentage)}`}>
-                                    {student.presentCount}/{student.totalWeeks}
-                                    <span className="ml-1">({student.percentage}%)</span>
+                                    {student.presentCount}/{student.eligibleWeeks}
+                                    <span className="ml-1">
+                                      ({student.percentage === null ? "-" : `${student.percentage}%`})
+                                    </span>
                                   </span>
                                 </div>
                                 <div className="h-1.5 w-full rounded-full bg-stone-100">
                                   <div
                                     className={`h-1.5 rounded-full ${getBar(student.percentage)} transition-all`}
-                                    style={{ width: `${student.percentage}%` }}
+                                    style={{ width: `${student.percentage ?? 0}%` }}
                                   />
                                 </div>
                               </div>

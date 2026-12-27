@@ -29,6 +29,21 @@ export const GROUP_STYLES: Record<
     bgColor: "bg-sky-50",
     borderColor: "border-sky-200",
   },
+  G: {
+    color: "text-teal-700",
+    bgColor: "bg-teal-50",
+    borderColor: "border-teal-200",
+  },
+  H: {
+    color: "text-slate-700",
+    bgColor: "bg-slate-100",
+    borderColor: "border-slate-200",
+  },
+  N: {
+    color: "text-orange-700",
+    bgColor: "bg-orange-50",
+    borderColor: "border-orange-200",
+  },
   TEACHER: {
     color: "text-violet-700",
     bgColor: "bg-violet-50",

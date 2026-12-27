@@ -45,3 +45,21 @@ export function shiftWeek(dateStr: string, weeks: number): string {
   d.setDate(d.getDate() + weeks * 7);
   return toDateStr(d);
 }
+
+/** 한국 시간 기준 오늘 날짜 (YYYY-MM-DD) */
+export function getKstToday(date = new Date()): string {
+  const kst = new Date(date.getTime() + KST_OFFSET_MS);
+  return toDateStr(kst);
+}
+
+/** 한국 시간 기준 올해 (연도) */
+export function getKstYear(date = new Date()): number {
+  return new Date(date.getTime() + KST_OFFSET_MS).getUTCFullYear();
+}
+
+/** "2026-10-18" → "10/18" (다른 해면 "2025.10.18") */
+export function formatMonthDay(dateStr: string, currentYear = getKstYear()): string {
+  const [y, m, d] = dateStr.split("-");
+  if (!y || !m || !d) return dateStr;
+  return Number(y) === currentYear ? `${Number(m)}/${Number(d)}` : `${y}.${Number(m)}.${Number(d)}`;
+}
