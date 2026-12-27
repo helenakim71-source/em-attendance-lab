@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { AttendanceSheet } from "@/components/AttendanceSheet";
+import { GroupSkeletonContent, SkeletonPage } from "@/components/LoadingSkeleton";
 import { SetupBanner } from "@/components/SetupBanner";
 import { WeekSelector } from "@/components/WeekSelector";
 import { getKstToday, getKstYear, getSundayDate, parseWeekParam } from "@/lib/dates";
@@ -43,9 +44,8 @@ export default async function GroupPage({
   const { groupId } = await params;
   const { week } = await searchParams;
   const weekDate = parseWeekParam(week, getSundayDate());
-  const configured = isSupabaseConfigured();
 
-  if (!configured) {
+  if (!isSupabaseConfigured()) {
     return (
       <div className="flex min-h-full flex-col bg-[#FDFCF9]">
         <AppHeader title={`Group ${groupId.toUpperCase()} 출석`} backHref="/" />
@@ -54,6 +54,28 @@ export default async function GroupPage({
     );
   }
 
+  // 주일을 바꾸면(< >) 먼저 스켈레톤을 보여 주고 새 주일 데이터를 스트리밍해요.
+  return (
+    <Suspense
+      key={`${groupId}:${weekDate}`}
+      fallback={
+        <SkeletonPage>
+          <GroupSkeletonContent />
+        </SkeletonPage>
+      }
+    >
+      <GroupWeekView groupId={groupId} weekDate={weekDate} />
+    </Suspense>
+  );
+}
+
+async function GroupWeekView({
+  groupId,
+  weekDate,
+}: {
+  groupId: string;
+  weekDate: string;
+}) {
   // 연간 출석 통계·달란트의 기준 연도. 보고 있는 주일(week_date)의 연도로 맞춰요.
   // 기본 주일은 가장 최근 주일이라 평소엔 KST 현재 연도이고, 1/1~1/2처럼 주일이 작년 12월이면
   // 그 주일의 해(2026)로 맞춰 attendance_records와 talent_logs가 항상 같은 연도끼리 매칭되게 해요.
