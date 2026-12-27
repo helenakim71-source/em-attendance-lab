@@ -5,6 +5,7 @@ import { SetupBanner } from "@/components/SetupBanner";
 import { fetchNotices } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
+export const dynamic = "force-dynamic";
 export default async function NoticePage() {
   const configured = isSupabaseConfigured();
 
