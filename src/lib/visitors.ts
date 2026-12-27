@@ -43,6 +43,19 @@ export function formatMonthDaySlash(dateStr: string): string {
 }
 
 /**
+ * "YYYY-MM-DD" 형식의 실제 달력 날짜만 통과시키고 그 밖의 값(부분 입력·이상한 연도 등)은 null로 돌려요.
+ * (date 입력칸을 직접 타이핑하다 생긴 깨진 값이 날짜 컬럼에 들어가지 않게)
+ */
+export function normalizeDateValue(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const text = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const d = new Date(`${text}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10) === text ? text : null;
+}
+
+/**
  * 학생 행 · 상세 바텀시트 · 리포트에 붙는 방문 배지.
  * - one_time   → "1회 체험" (파란 배지)
  * - short_term → "단기 · ~MM/DD" (종료 예정일이 오늘보다 지났으면 "기간 종료" 주황 배지)

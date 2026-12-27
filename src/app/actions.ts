@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isMissingColumnError, isMissingTableError, isVisitorColumnError } from "@/lib/data";
 import { nextGradeValue } from "@/lib/grades";
-import { toVisitType } from "@/lib/visitors";
+import { toVisitType, normalizeDateValue } from "@/lib/visitors";
 import type { AttendanceStatus, TalentLog, VisitType } from "@/lib/types";
 
 function revalidateStudentViews(groupId?: string) {
@@ -106,12 +106,12 @@ export async function addStudent(
     sort_order: maxOrder + 1,
   };
   const wantsFirstVisit = firstVisitDate !== undefined;
-  const visitValue = firstVisitDate ? firstVisitDate : null;
+  const visitValue = normalizeDateValue(firstVisitDate);
   const wantsVisitor = visitType !== undefined || visitEndDate !== undefined || note !== undefined;
   const visitorType = toVisitType(visitType);
   const visitorFields = {
     visit_type: visitorType,
-    visit_end_date: visitorType === "short_term" && visitEndDate ? visitEndDate : null,
+    visit_end_date: visitorType === "short_term" ? normalizeDateValue(visitEndDate) : null,
     note: note?.trim() ? note.trim() : null,
   };
 
@@ -339,12 +339,12 @@ export async function updateStudent(
 
   const wantsFirstVisit = firstVisitDate !== undefined;
   if (wantsFirstVisit) {
-    patch.first_visit_date = firstVisitDate ? firstVisitDate : null;
+    patch.first_visit_date = normalizeDateValue(firstVisitDate);
   }
 
   const wantsVisit = visitType !== undefined || visitEndDate !== undefined || note !== undefined;
   if (visitType !== undefined) patch.visit_type = toVisitType(visitType);
-  if (visitEndDate !== undefined) patch.visit_end_date = visitEndDate ? visitEndDate : null;
+  if (visitEndDate !== undefined) patch.visit_end_date = normalizeDateValue(visitEndDate);
   if (note !== undefined) patch.note = note?.trim() ? note.trim() : null;
 
   let { error } = await supabase.from("students").update(patch).eq("id", id);
