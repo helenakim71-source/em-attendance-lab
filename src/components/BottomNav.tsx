@@ -50,7 +50,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur-md">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-[#FDFCF9]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-lg">
         {NAV_ITEMS.map((item) => {
           const isActive = item.match(pathname);
@@ -59,16 +59,20 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 transition-colors ${
+              className={`flex flex-1 flex-col items-center gap-1 pb-2 pt-2 transition-colors ${
                 isActive
-                  ? "text-gray-900"
-                  : "text-gray-400 hover:text-gray-600"
+                  ? "text-[#9A7B2C]"
+                  : "text-gray-500 hover:text-gray-700"
               }`}
             >
-              <span className={isActive ? "text-gray-900" : ""}>
+              <span
+                className={`flex items-center justify-center rounded-full px-4 py-0.5 transition-colors ${
+                  isActive ? "bg-honey-100" : ""
+                }`}
+              >
                 {item.icon}
               </span>
-              <span className={`text-[11px] ${isActive ? "font-semibold" : "font-medium"}`}>
+              <span className={`text-xs leading-none ${isActive ? "font-bold" : "font-medium"}`}>
                 {item.label}
               </span>
             </Link>

@@ -36,7 +36,7 @@ export default async function GroupPage({
 
   if (!configured) {
     return (
-      <div className="flex min-h-full flex-col bg-white">
+      <div className="flex min-h-full flex-col bg-[#FDFCF9]">
         <AppHeader title={`Group ${groupId.toUpperCase()} 출석`} backHref="/" />
         <SetupBanner />
         <BottomNav />
@@ -113,7 +113,7 @@ export default async function GroupPage({
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-white">
+    <div className="flex min-h-full flex-col bg-[#FDFCF9]">
       <AppHeader
         title={`${group.name} 출석`}
         subtitle={group.teacher ?? undefined}

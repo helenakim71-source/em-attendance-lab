@@ -77,7 +77,7 @@ export function formatRateWithCount(percentage: number | null, present: number, 
 }
 
 export function rateTextColor(percentage: number | null | undefined): string {
-  if (percentage === null || percentage === undefined) return "text-gray-400";
+  if (percentage === null || percentage === undefined) return "text-gray-500";
   if (percentage >= 80) return "text-emerald-600";
   if (percentage >= 50) return "text-gray-600";
   return "text-rose-500";

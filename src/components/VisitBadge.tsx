@@ -17,7 +17,7 @@ export function VisitBadge({
   if (!badge) return null;
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${badge.className} ${className}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[13px] font-semibold ring-1 ${badge.className} ${className}`}
     >
       {badge.label}
     </span>

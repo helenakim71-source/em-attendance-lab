@@ -11,10 +11,10 @@ export function RateBadge({
 }) {
   return (
     <span className="inline-flex items-baseline justify-end gap-1 whitespace-nowrap">
-      <span className={`text-xs font-bold ${rateTextColor(percentage)}`}>
+      <span className={`text-[14px] font-bold ${rateTextColor(percentage)}`}>
         {formatRate(percentage)}
       </span>
-      <span className="text-[10px] font-normal text-gray-400">
+      <span className="text-[13px] font-normal text-gray-500">
         ({present}/{eligible})
       </span>
     </span>
@@ -23,15 +23,15 @@ export function RateBadge({
 
 export function TalentCell({ total }: { total: number }) {
   return (
-    <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-gray-700">
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[14px] font-bold text-gray-700">
       ⭐ {total}
     </span>
   );
 }
 
 export function FirstVisitCell({ date }: { date: string | null }) {
-  if (!date) return <span className="text-gray-300">-</span>;
-  return <span className="whitespace-nowrap text-[11px] font-medium text-gray-600">{date}</span>;
+  if (!date) return <span className="text-gray-400">-</span>;
+  return <span className="whitespace-nowrap text-[13px] font-medium text-gray-600">{date}</span>;
 }
 
 export function TableShell({
@@ -44,10 +44,10 @@ export function TableShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gray-100 px-3 py-2.5">
-        <p className="text-sm font-semibold text-gray-900">{title}</p>
-        {subtitle && <p className="text-[11px] text-gray-400">{subtitle}</p>}
+    <div className="rounded-2xl border border-gray-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gray-100 px-3.5 py-3">
+        <p className="text-[15px] font-bold text-gray-900">{title}</p>
+        {subtitle && <p className="text-[13px] text-gray-500">{subtitle}</p>}
       </div>
       <div className="overflow-x-auto">{children}</div>
     </div>
@@ -63,7 +63,7 @@ export function Th({
 }) {
   return (
     <th
-      className={`whitespace-nowrap px-3 py-2 font-semibold ${
+      className={`whitespace-nowrap px-3 py-2.5 text-[13px] font-semibold ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       }`}
     >
@@ -83,7 +83,7 @@ export function Td({
 }) {
   return (
     <td
-      className={`whitespace-nowrap px-3 py-2 ${
+      className={`whitespace-nowrap px-3 py-2.5 text-[13px] ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       } ${className}`}
     >

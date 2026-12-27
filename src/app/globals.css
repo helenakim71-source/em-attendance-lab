@@ -1,22 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #111827;
+  --background: #fdfcf9;
+  --foreground: #2f2a1f;
 }
 
-/* 미니멀 팔레트: 흰 배경 · #111827 / #6B7280 텍스트 · #E5E7EB 얇은 테두리 */
+/* 웜 버터·허니 팔레트 (햇님+EM 아이콘과 통일)
+   - 바탕: 따뜻한 오프화이트 #FDFCF9 · 카드 #FFFFFF · 테두리 #E9E5DA
+   - 브랜드 포인트: 아주 은은한 버터 옐로우(#FFF8E6) · 차분한 웜 허니(#9A7B2C)
+   - 형광·원색 노랑/주황(#ff7a00) 금지
+   - gray 스케일은 웜 뉴트럴로 재정의, emerald·rose는 저채도 민트·로즈로 재정의 */
 @theme {
-  --color-gray-50: #f9fafb;
-  --color-gray-100: #f3f4f6;
-  --color-gray-200: #e5e7eb;
-  --color-gray-300: #d1d5db;
-  --color-gray-400: #9ca3af;
-  --color-gray-500: #6b7280;
-  --color-gray-600: #4b5563;
-  --color-gray-700: #374151;
-  --color-gray-800: #1f2937;
-  --color-gray-900: #111827;
+  --color-gray-50: #faf8f2;
+  --color-gray-100: #f4f1e8;
+  --color-gray-200: #e9e5da;
+  --color-gray-300: #d5cfc0;
+  --color-gray-400: #8f8879;
+  --color-gray-500: #6f6859;
+  --color-gray-600: #575143;
+  --color-gray-700: #443e33;
+  --color-gray-800: #363026;
+  --color-gray-900: #2f2a1f;
+
+  /* 소프트 민트 (출석·성공) */
+  --color-emerald-50: #ebf5ef;
+  --color-emerald-100: #dcefe4;
+  --color-emerald-200: #c4e0cf;
+  --color-emerald-400: #6caf8c;
+  --color-emerald-500: #4b9873;
+  --color-emerald-600: #2f7c5a;
+  --color-emerald-700: #256041;
+
+  /* 소프트 로즈 (삭제·오류·주의) */
+  --color-rose-50: #fbf1ee;
+  --color-rose-100: #f7e4de;
+  --color-rose-200: #ead0c7;
+  --color-rose-400: #c98e84;
+  --color-rose-500: #b5685e;
+  --color-rose-600: #964a42;
+  --color-rose-700: #7c3c35;
+
+  /* 브랜드: 은은한 버터 옐로우 · 웜 허니 */
+  --color-butter-50: #fffdf6;
+  --color-butter-100: #fff8e6;
+  --color-butter-200: #f0e2b6;
+  --color-butter-300: #e6d194;
+  --color-honey-50: #fffbef;
+  --color-honey-100: #fef6dd;
+  --color-honey-200: #fbeecb;
+  --color-honey-300: #ecd9a3;
+  --color-honey-500: #b08b2e;
+  --color-honey-600: #9a7b2c;
+  --color-honey-700: #7c5f1b;
+  --color-honey-800: #634c16;
+
+  --color-ink: #2f2a1f;
+  --color-ink-soft: #6e634d;
 }
 
 @theme inline {
@@ -29,7 +68,9 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR",
+    system-ui, sans-serif;
+  letter-spacing: -0.005em;
 }
 
 /* Hide number input spinners */

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function SetupBanner() {
   return (
-    <div className="mx-4 mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+    <div className="mx-4 mt-4 rounded-2xl border border-gray-200 bg-gray-50 p-4 text-[14px] text-gray-700">
       <p className="font-semibold text-gray-900">설정이 필요해요</p>
       <ol className="mt-2 list-decimal space-y-1 pl-4 text-gray-600">
         <li>
@@ -20,7 +20,7 @@ export function SetupBanner() {
         href="https://supabase.com/dashboard/project/wiwuatjbilylliinzruq/settings/api"
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-3 inline-block font-medium text-gray-900 underline underline-offset-2"
+        className="mt-3 inline-block font-semibold text-honey-700 underline underline-offset-2"
       >
         Supabase API 설정 열기 →
       </Link>

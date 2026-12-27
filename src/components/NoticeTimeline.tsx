@@ -6,9 +6,9 @@ import { formatDate } from "@/lib/dates";
 import type { Notice } from "@/lib/types";
 
 const TYPE_STYLES: Record<Notice["type"], { badge: string; dot: string; label: string }> = {
-  event: { badge: "bg-gray-100 text-gray-700", dot: "bg-gray-900", label: "행사" },
-  announcement: { badge: "bg-gray-50 text-gray-600 ring-1 ring-gray-200", dot: "bg-gray-400", label: "공지" },
-  holiday: { badge: "bg-white text-gray-500 ring-1 ring-gray-200", dot: "bg-gray-300", label: "휴강" },
+  event: { badge: "bg-honey-100 text-honey-700 ring-1 ring-honey-300", dot: "bg-honey-500", label: "행사" },
+  announcement: { badge: "bg-[#F1F5F9] text-[#2C4A6E] ring-1 ring-[#D8E2EC]", dot: "bg-[#8FA8C2]", label: "공지" },
+  holiday: { badge: "bg-[#F7F6F2] text-[#545149] ring-1 ring-[#E4E1D8]", dot: "bg-[#C9C4B8]", label: "휴강" },
 };
 
 const TYPE_OPTIONS: { value: Notice["type"]; label: string }[] = [
@@ -33,31 +33,31 @@ function NoticeForm({
 }) {
   const [form, setForm] = useState<FormState>(initial);
   return (
-    <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-4">
+    <div className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4">
       <input
         type="date"
         value={form.date}
         onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
       <input
         type="text"
         value={form.title}
         onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
         placeholder="제목"
-        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
       <textarea
         value={form.description}
         onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
         placeholder="내용 (선택)"
         rows={2}
-        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
       <select
         value={form.type}
         onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as Notice["type"] }))}
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       >
         {TYPE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -68,14 +68,14 @@ function NoticeForm({
           type="button"
           onClick={() => onSubmit(form)}
           disabled={isPending || !form.date || !form.title.trim()}
-          className="flex-1 rounded-lg bg-gray-900 py-2 text-xs font-semibold text-white disabled:opacity-40"
+          className="flex-1 rounded-xl bg-gray-900 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40"
         >
           저장
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 rounded-lg bg-gray-100 py-2 text-xs font-semibold text-gray-600"
+          className="flex-1 rounded-xl bg-gray-100 py-2.5 text-[14px] font-semibold text-gray-600"
         >
           취소
         </button>
@@ -96,27 +96,27 @@ function NoticeItem({
   const style = TYPE_STYLES[notice.type];
   return (
     <li className="relative pl-6">
-      <span className={`absolute left-0 top-2 h-2.5 w-2.5 rounded-full ring-4 ring-white ${style.dot}`} />
-      <div className="rounded-xl border border-gray-200 bg-white p-4">
+      <span className={`absolute left-0 top-2 h-2.5 w-2.5 rounded-full ring-4 ring-[#FDFCF9] ${style.dot}`} />
+      <div className="rounded-2xl border border-gray-200 bg-white p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
+            <span className={`rounded-full px-2.5 py-1 text-[13px] font-semibold ${style.badge}`}>
               {style.label}
             </span>
-            <time className="text-xs text-gray-400">{formatDate(notice.date)}</time>
+            <time className="text-[13px] text-gray-500">{formatDate(notice.date)}</time>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={onEdit} className="rounded px-1 py-0.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900">
+            <button type="button" onClick={onEdit} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900">
               수정
             </button>
-            <button type="button" onClick={onDelete} className="rounded px-1 py-0.5 text-xs font-medium text-gray-400 hover:bg-rose-50 hover:text-rose-600">
+            <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-gray-500 hover:bg-rose-50 hover:text-rose-600">
               삭제
             </button>
           </div>
         </div>
-        <h3 className="font-semibold text-gray-900">{notice.title}</h3>
+        <h3 className="text-[16px] font-bold leading-snug text-gray-900">{notice.title}</h3>
         {notice.description && (
-          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600">{notice.description}</p>
+          <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-gray-600">{notice.description}</p>
         )}
       </div>
     </li>
@@ -163,7 +163,7 @@ export function NoticeTimeline({ notices }: { notices: Notice[] }) {
         <button
           type="button"
           onClick={() => setShowAddForm(true)}
-          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 py-3 text-sm font-medium text-gray-500 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900"
+          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-gray-300 py-3.5 text-[14px] font-semibold text-gray-500 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900"
         >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -173,13 +173,13 @@ export function NoticeTimeline({ notices }: { notices: Notice[] }) {
       )}
 
       {sorted.length === 0 ? (
-        <p className="text-center text-sm text-gray-500">아직 공지가 없어요.</p>
+        <p className="text-center text-[14px] text-gray-500">아직 공지가 없어요.</p>
       ) : (
         <ol className="relative ml-1 space-y-4 border-l-2 border-gray-200">
           {sorted.map((notice) =>
             editingId === notice.id ? (
               <li key={notice.id} className="relative pl-6">
-                <span className="absolute left-0 top-2 h-2.5 w-2.5 rounded-full bg-gray-900 ring-4 ring-white" />
+                <span className="absolute left-0 top-2 h-2.5 w-2.5 rounded-full bg-honey-500 ring-4 ring-[#FDFCF9]" />
                 <NoticeForm
                   initial={{ date: notice.date, title: notice.title, description: notice.description ?? "", type: notice.type }}
                   onCancel={() => setEditingId(null)}

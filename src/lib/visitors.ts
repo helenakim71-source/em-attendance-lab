@@ -57,9 +57,9 @@ export function normalizeDateValue(value: string | null | undefined): string | n
 
 /**
  * 학생 행 · 상세 바텀시트 · 리포트에 붙는 방문 배지.
- * - one_time   → "1회 체험" (연회색 모노톤 칩)
- * - short_term → "단기 · ~MM/DD" (종료 예정일이 오늘보다 지났으면 "기간 종료" 차콜 칩)
- * - pending    → "등록 대기" (연회색 모노톤 칩)
+ * - one_time   → "1회 체험" (연하늘 칩)
+ * - short_term → "단기 · ~MM/DD" (연살구 칩 · 종료 예정일이 오늘보다 지났으면 "기간 종료" 연로즈 칩)
+ * - pending    → "등록 대기" (연라벤더 칩)
  * - null       → 배지 없음 (정규 학생)
  */
 export function getVisitBadge(
@@ -74,14 +74,14 @@ export function getVisitBadge(
     return {
       kind: "one_time",
       label: "1회 체험",
-      className: "bg-gray-50 text-gray-600 ring-gray-200",
+      className: "bg-[#EAF3F8] text-[#2F5E7A] ring-[#CFE2EE]",
     };
   }
   if (type === "pending") {
     return {
       kind: "pending",
       label: "등록 대기",
-      className: "bg-gray-50 text-gray-600 ring-gray-200",
+      className: "bg-[#F4F2F8] text-[#4E4270] ring-[#DFD8EA]",
     };
   }
 
@@ -90,13 +90,13 @@ export function getVisitBadge(
     return {
       kind: "ended",
       label: "기간 종료",
-      className: "bg-gray-900 text-white ring-gray-900",
+      className: "bg-[#FAEEF1] text-[#8A4457] ring-[#EBD6DC]",
     };
   }
   return {
     kind: "short_term",
     label: end ? `단기 · ~${formatMonthDaySlash(end)}` : "단기 방문",
-    className: "bg-gray-50 text-gray-600 ring-gray-200",
+    className: "bg-[#FCF1E3] text-[#8A5A2B] ring-[#F0DEC4]",
   };
 }
 

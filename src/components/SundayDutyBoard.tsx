@@ -23,7 +23,7 @@ function isBlank(value: string | null | undefined): boolean {
 
 function UnassignedBadge() {
   return (
-    <span className="inline-flex items-center rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 ring-1 ring-gray-200">
+    <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[13px] font-semibold text-gray-600 ring-1 ring-gray-200">
       미배정
     </span>
   );
@@ -31,9 +31,9 @@ function UnassignedBadge() {
 
 function DutyRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-gray-100 py-2 last:border-b-0">
-      <span className="w-20 shrink-0 text-[11px] font-semibold text-gray-500">{label}</span>
-      <span className="min-w-0 flex-1 text-right text-xs text-gray-800">{children}</span>
+    <div className="flex items-start justify-between gap-3 border-b border-gray-100 py-2.5 last:border-b-0">
+      <span className="w-[88px] shrink-0 text-[13px] font-semibold text-gray-500">{label}</span>
+      <span className="min-w-0 flex-1 text-right text-[14px] font-medium text-gray-800">{children}</span>
     </div>
   );
 }
@@ -115,9 +115,9 @@ export function SundayDutyBoard({
 
   if (!available) {
     return (
-      <div className="mb-4 rounded-2xl border border-gray-200 bg-gray-50 p-4 text-xs leading-relaxed text-gray-600">
+      <div className="mb-4 rounded-2xl border border-gray-200 bg-gray-50 p-4 text-[13px] leading-relaxed text-gray-600">
         주일 담당판이 아직 준비되지 않았어요. Supabase SQL Editor에서{" "}
-        <code className="rounded bg-white px-1 py-0.5 text-[11px]">sunday_duties</code> 테이블을 만들면
+        <code className="rounded bg-white px-1 py-0.5 text-[13px]">sunday_duties</code> 테이블을 만들면
         이곳에 이번 주일·다음 주일의 오프닝 기도 · 헌금 기도가 표시돼요.
       </div>
     );
@@ -126,8 +126,8 @@ export function SundayDutyBoard({
   return (
     <section className="mb-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-gray-900">주일 담당판</h2>
-        <span className="text-[10px] text-gray-400">오프닝 기도 · 헌금 기도</span>
+        <h2 className="text-[16px] font-bold text-gray-900">주일 담당판</h2>
+        <span className="text-[13px] text-gray-500">오프닝 기도 · 헌금 기도</span>
       </div>
 
       {weeks.map(({ key, label }) => {
@@ -141,22 +141,26 @@ export function SundayDutyBoard({
         return (
           <div
             key={key}
-            className="rounded-2xl border border-gray-200 bg-white p-4"
+            className={`rounded-2xl border p-4 ${
+              label === "이번 주일"
+                ? "border-butter-200 bg-butter-100"
+                : "border-gray-200 bg-white"
+            }`}
           >
             <div className="mb-1 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${
                     label === "이번 주일"
-                      ? "bg-gray-900 text-white"
+                      ? "bg-white/80 text-honey-700 ring-1 ring-honey-300"
                       : "bg-gray-100 text-gray-600"
                   }`}
                 >
                   {label}
                 </span>
-                <span className="text-sm font-bold text-gray-800">{formatMonthDay(key)}</span>
+                <span className="text-[15px] font-bold text-gray-900">{formatMonthDay(key)}</span>
                 {unassignedCount > 0 && (
-                  <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 ring-1 ring-gray-200">
+                  <span className="rounded-full bg-white/70 px-2 py-0.5 text-[13px] font-semibold text-gray-600 ring-1 ring-gray-200">
                     미배정 {unassignedCount}개
                   </span>
                 )}
@@ -165,7 +169,7 @@ export function SundayDutyBoard({
                 <button
                   type="button"
                   onClick={() => startEdit(key)}
-                  className="rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
+                  className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-white/70 hover:text-gray-900"
                 >
                   수정
                 </button>
@@ -175,7 +179,7 @@ export function SundayDutyBoard({
             {isEditing ? (
               <div className="mt-2 space-y-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-gray-500">
+                  <label className="mb-1 block text-[13px] font-semibold text-gray-500">
                     오프닝 기도
                   </label>
                   <input
@@ -183,11 +187,11 @@ export function SundayDutyBoard({
                     value={form.openingPrayer}
                     onChange={(e) => setForm((f) => ({ ...f, openingPrayer: e.target.value }))}
                     placeholder="예: 김아현 선생님 / 이서준 어린이"
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-gray-500">
+                  <label className="mb-1 block text-[13px] font-semibold text-gray-500">
                     헌금 기도
                   </label>
                   <input
@@ -195,20 +199,20 @@ export function SundayDutyBoard({
                     value={form.offeringPrayer}
                     onChange={(e) => setForm((f) => ({ ...f, offeringPrayer: e.target.value }))}
                     placeholder="예: 조영은 선생님"
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
                   />
                 </div>
 
                 {copyNotice && (
-                  <p className="text-[11px] font-medium text-gray-600">{copyNotice}</p>
+                  <p className="text-[13px] font-medium text-gray-600">{copyNotice}</p>
                 )}
-                {error && <p className="text-[11px] font-medium text-rose-600">{error}</p>}
+                {error && <p className="text-[13px] font-medium text-rose-600">{error}</p>}
 
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => copyFromPreviousWeek(key)}
-                    className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200"
+                    className="rounded-lg bg-white/70 px-3.5 py-2.5 text-[14px] font-semibold text-gray-600 ring-1 ring-gray-200 hover:bg-gray-100"
                   >
                     전주 복사
                   </button>
@@ -216,14 +220,14 @@ export function SundayDutyBoard({
                     type="button"
                     onClick={() => handleSave(key)}
                     disabled={saving}
-                    className="flex-1 rounded-lg bg-gray-900 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                    className="flex-1 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white disabled:opacity-60"
                   >
                     {saving ? "저장 중…" : "저장"}
                   </button>
                   <button
                     type="button"
                     onClick={cancelEdit}
-                    className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-600"
+                    className="rounded-lg bg-white/70 px-3.5 py-2.5 text-[14px] font-semibold text-gray-600 ring-1 ring-gray-200"
                   >
                     취소
                   </button>
@@ -243,7 +247,7 @@ export function SundayDutyBoard({
         );
       })}
 
-      {notice && <p className="text-center text-[11px] font-medium text-emerald-600">{notice}</p>}
+      {notice && <p className="text-center text-[14px] font-semibold text-emerald-600">{notice}</p>}
     </section>
   );
 }

@@ -23,18 +23,18 @@ export function NewFriendBadges({ summary }: { summary: NewFriendSummary }) {
 
   const chip = (count: number) =>
     count > 0
-      ? "bg-gray-900 text-white ring-gray-900 hover:bg-gray-800"
-      : "bg-white text-gray-400 ring-gray-200 hover:bg-gray-50";
+      ? "bg-honey-100 text-honey-700 ring-honey-300 hover:bg-honey-200"
+      : "bg-white text-gray-500 ring-gray-200 hover:bg-gray-50";
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5 text-[11px] font-semibold text-gray-500">새친구 점검</span>
+    <div className="rounded-2xl border border-gray-200 bg-white px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-0.5 text-[14px] font-bold text-gray-700">새친구 점검</span>
         <button
           type="button"
           onClick={() => toggle("contact")}
           aria-expanded={open === "contact"}
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-colors ${chip(missingContact)}`}
+          className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition-colors ${chip(missingContact)}`}
         >
           연락처 없음 {missingContact}명
         </button>
@@ -42,32 +42,32 @@ export function NewFriendBadges({ summary }: { summary: NewFriendSummary }) {
           type="button"
           onClick={() => toggle("band")}
           aria-expanded={open === "band"}
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-colors ${chip(notInvited)}`}
+          className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition-colors ${chip(notInvited)}`}
         >
           밴드 미초대 {notInvited}명
         </button>
       </div>
 
       {open && (
-        <div className="mt-2 rounded-lg bg-gray-50 p-2.5 ring-1 ring-gray-200">
-          <p className="mb-1.5 text-[11px] font-semibold text-gray-500">
+        <div className="mt-2.5 rounded-xl bg-gray-50 p-3 ring-1 ring-gray-200">
+          <p className="mb-2 text-[13px] font-semibold text-gray-600">
             {open === "contact" ? "연락처 없는 새친구" : "밴드 아직 초대 안 한 새친구"}
           </p>
           {(open === "contact" ? summary.missingContact : summary.notInvited).length === 0 ? (
-            <p className="text-xs text-gray-500">없어요 — 모두 완료됐어요.</p>
+            <p className="text-[14px] text-gray-500">없어요 — 모두 완료됐어요.</p>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               {(open === "contact" ? summary.missingContact : summary.notInvited).map((item: NewFriendItem) => (
-                <li key={item.id} className="flex items-center justify-between gap-2 text-xs">
+                <li key={item.id} className="flex items-center justify-between gap-2 text-[14px]">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-medium text-gray-800">{item.name}</span>
-                    <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-500 ring-1 ring-gray-200">
+                    <span className="truncate font-semibold text-gray-800">{item.name}</span>
+                    <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[13px] font-medium text-gray-500 ring-1 ring-gray-200">
                       {groupShortLabel(item.groupId)}
                     </span>
                   </span>
                   <Link
                     href={`/groups/${item.groupId}`}
-                    className="shrink-0 text-[11px] font-medium text-gray-900 underline underline-offset-2 hover:text-gray-600"
+                    className="shrink-0 text-[13px] font-semibold text-honey-700 underline underline-offset-2 hover:text-honey-600"
                   >
                     반 열기
                   </Link>

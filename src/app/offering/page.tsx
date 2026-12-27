@@ -34,7 +34,7 @@ export default async function OfferingPage({
 
   if (!configured) {
     return (
-      <div className="flex min-h-full flex-col bg-white">
+      <div className="flex min-h-full flex-col bg-[#FDFCF9]">
         <AppHeader title="헌금" subtitle="주일 헌금 · 출석 통계" />
         <SetupBanner />
         <BottomNav />
@@ -53,7 +53,7 @@ export default async function OfferingPage({
   const years = buildYearOptions(recordedYears, currentYear, selectedYear, includeNextYear);
 
   return (
-    <div className="flex min-h-full flex-col bg-white">
+    <div className="flex min-h-full flex-col bg-[#FDFCF9]">
       <AppHeader title="헌금" subtitle="주일 헌금 · 출석 통계" />
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
         <div className="mb-4">

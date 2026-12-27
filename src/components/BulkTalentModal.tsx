@@ -143,8 +143,8 @@ export function BulkTalentModal({
         {/* 헤더 */}
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
-            <p className="text-lg font-bold text-gray-900">여러 명에게 달란트 주기</p>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="text-[20px] font-bold leading-snug text-gray-900">여러 명에게 달란트 주기</p>
+            <p className="mt-1 text-[13px] text-gray-500">
               반 탭에서 학생을 골라 한 번에 적립 · 같은 날짜·사유는 자동으로 막아요
             </p>
           </div>
@@ -162,19 +162,19 @@ export function BulkTalentModal({
 
         {/* 날짜 */}
         <div className="mb-3">
-          <p className="mb-1.5 text-xs font-semibold text-gray-600">날짜</p>
+          <p className="mb-1.5 text-[13px] font-semibold text-gray-600">날짜</p>
           <input
             type="date"
             value={date}
             onChange={(e) => handleDateChange(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+            className="w-full rounded-lg border border-gray-200 px-3 py-3 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
           />
         </div>
 
         {/* 달란트 수 */}
         <div className="mb-3">
-          <p className="mb-1.5 text-xs font-semibold text-gray-600">
-            달란트 수 <span className="font-normal text-gray-400">(부여 + / 사용 −)</span>
+          <p className="mb-1.5 text-[13px] font-semibold text-gray-600">
+            달란트 수 <span className="font-normal text-gray-500">(부여 + / 사용 −)</span>
           </p>
           <div className="grid grid-cols-5 gap-1.5">
             {QUICK_TALENT_AMOUNTS.map((v) => {
@@ -187,11 +187,11 @@ export function BulkTalentModal({
                     setAmount(String(v));
                     setError(null);
                   }}
-                  className={`rounded-lg py-2.5 text-sm font-bold transition-colors ${
+                  className={`rounded-xl py-3 text-[15px] font-bold transition-colors ${
                     active
                       ? v < 0
-                        ? "bg-rose-600 text-white"
-                        : "bg-gray-900 text-white"
+                        ? "bg-rose-100 text-rose-700 ring-1 ring-rose-200"
+                        : "bg-honey-100 text-honey-700 ring-1 ring-honey-300"
                       : v < 0
                         ? "bg-white text-rose-600 ring-1 ring-gray-200 hover:bg-rose-50"
                         : "bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
@@ -211,13 +211,13 @@ export function BulkTalentModal({
               setError(null);
             }}
             placeholder="개수 직접 입력 (예: 2, -1)"
-            className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+            className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-3 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
           />
         </div>
 
         {/* 사유 */}
         <div className="mb-3">
-          <p className="mb-1.5 text-xs font-semibold text-gray-600">사유</p>
+          <p className="mb-1.5 text-[13px] font-semibold text-gray-600">사유</p>
           <div className="flex flex-wrap gap-1.5">
             {TALENT_REASON_CHIPS.map((chip) => {
               const active = reason === chip;
@@ -226,8 +226,8 @@ export function BulkTalentModal({
                   key={chip}
                   type="button"
                   onClick={() => handleReasonChange(active ? "" : chip)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  className={`rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+                    active ? "bg-honey-100 text-honey-700 ring-1 ring-honey-300" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                   }`}
                 >
                   {chip}
@@ -240,13 +240,13 @@ export function BulkTalentModal({
             value={reason}
             onChange={(e) => handleReasonChange(e.target.value)}
             placeholder="사유 직접 입력 (선택)"
-            className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+            className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-3 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
           />
         </div>
 
         {/* 반 탭 */}
         <div className="mb-2">
-          <p className="mb-1.5 text-xs font-semibold text-gray-600">반 선택</p>
+          <p className="mb-1.5 text-[13px] font-semibold text-gray-600">반 선택</p>
           <div className="flex flex-wrap gap-1.5">
             {groups.map((g) => {
               const active = g.groupId === activeGroup;
@@ -255,14 +255,14 @@ export function BulkTalentModal({
                   key={g.groupId}
                   type="button"
                   onClick={() => setActiveGroup(g.groupId)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-lg px-3.5 py-2 text-[14px] font-semibold transition-colors ${
                     active
-                      ? "bg-gray-900 text-white"
+                      ? "bg-honey-100 text-honey-700 ring-1 ring-honey-300"
                       : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                   }`}
                 >
                   {groupShortLabel(g.groupId)}
-                  <span className={`ml-1 text-[10px] font-normal ${active ? "text-gray-300" : "text-gray-400"}`}>
+                  <span className={`ml-1 text-[13px] font-normal ${active ? "text-honey-600" : "text-gray-500"}`}>
                     {g.students.length}
                   </span>
                 </button>
@@ -286,17 +286,17 @@ export function BulkTalentModal({
                     disabled={blocked}
                     onClick={() => toggleStudent(s.id)}
                     aria-pressed={isSelected}
-                    className={`flex min-h-[44px] flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-xs font-semibold ring-1 transition-colors ${
+                    className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl px-1.5 py-2 text-[14px] font-semibold ring-1 transition-colors ${
                       blocked
-                        ? "cursor-not-allowed bg-gray-100 text-gray-400 ring-gray-200"
+                        ? "cursor-not-allowed bg-gray-100 text-gray-500 ring-gray-200"
                         : isSelected
-                          ? "bg-gray-900 text-white ring-gray-900"
+                          ? "bg-honey-100 text-honey-700 ring-honey-300"
                           : "bg-white text-gray-700 ring-gray-200 hover:bg-gray-100"
                     }`}
                   >
                     <span className="max-w-full truncate">{s.name}</span>
                     {blocked && (
-                      <span className="mt-0.5 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-gray-500 ring-1 ring-gray-200">
+                      <span className="mt-0.5 rounded-full bg-white px-1.5 py-0.5 text-[13px] font-bold text-gray-500 ring-1 ring-gray-200">
                         이미 {formatSignedAmount(blockedAmount)}
                       </span>
                     )}
@@ -305,21 +305,21 @@ export function BulkTalentModal({
               })}
             </div>
           ) : (
-            <p className="py-3 text-center text-xs text-gray-400">이 반에는 학생이 없어요.</p>
+            <p className="py-4 text-center text-[14px] text-gray-500">이 반에는 학생이 없어요.</p>
           )}
-          <p className="mt-2 text-[10px] text-gray-400">
+          <p className="mt-2 text-[13px] text-gray-500">
             회색 학생은 같은 날짜({date || "날짜 선택"}) · 같은 사유({reason.trim() || "사유 없음"})로 이미 적립돼 있어요.
           </p>
         </div>
 
-        {error && <p className="mb-2 text-xs font-medium text-rose-600">{error}</p>}
+        {error && <p className="mb-2 text-[13px] font-semibold text-rose-600">{error}</p>}
 
         <div className="flex gap-2">
           <button
             type="button"
             onClick={handleSave}
             disabled={saving || validSelectedIds.length === 0}
-            className="flex-1 rounded-xl bg-gray-900 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-50"
+            className="flex-1 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-50"
           >
             {saving
               ? "저장 중…"
@@ -330,7 +330,7 @@ export function BulkTalentModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-gray-100 px-4 py-3.5 text-sm font-semibold text-gray-600"
+            className="rounded-2xl bg-gray-100 px-5 py-4 text-[15px] font-semibold text-gray-600"
           >
             취소
           </button>

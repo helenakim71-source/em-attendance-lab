@@ -10,12 +10,12 @@ export function AppHeader({
   backHref?: string;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-gray-200 bg-[#FDFCF9]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-4">
         {backHref && (
           <Link
             href={backHref}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-honey-100 hover:text-honey-700"
             aria-label="뒤로 가기"
           >
             <svg
@@ -34,14 +34,14 @@ export function AppHeader({
           </Link>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-400">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-honey-600">
             EM Children
           </p>
-          <h1 className="truncate text-lg font-semibold text-gray-900">
+          <h1 className="truncate text-[21px] font-bold leading-snug text-gray-900">
             {title}
           </h1>
           {subtitle && (
-            <p className="truncate text-sm text-gray-500">{subtitle}</p>
+            <p className="truncate text-[14px] text-gray-500">{subtitle}</p>
           )}
         </div>
       </div>

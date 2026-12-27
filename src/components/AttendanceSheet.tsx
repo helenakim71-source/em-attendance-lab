@@ -38,8 +38,8 @@ function formatPhone(value: string): string {
 }
 
 const STATUS_OPTIONS: { value: AttendanceStatus; label: string; activeClass: string }[] = [
-  { value: "present", label: "출석", activeClass: "border-emerald-600 bg-emerald-600 text-white" },
-  { value: "absent", label: "결석", activeClass: "border-gray-500 bg-gray-500 text-white" },
+  { value: "present", label: "출석", activeClass: "border-emerald-500 bg-emerald-50 text-emerald-700 font-semibold" },
+  { value: "absent", label: "결석", activeClass: "border-rose-400 bg-rose-50 text-rose-700 font-semibold" },
 ];
 
 const DEFAULT_STATUS: AttendanceStatus = "present";
@@ -148,12 +148,12 @@ function StudentEditForm({
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="이름"
-        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
       <select
         value={grade}
         onChange={(e) => setGrade(e.target.value)}
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       >
         <option value="">학년 (선택)</option>
         {grade && !GRADE_OPTIONS.some((o) => o.value === grade) && (
@@ -166,22 +166,22 @@ function StudentEditForm({
         ))}
       </select>
       <div>
-        <p className="mb-1 text-[11px] font-medium text-gray-500">생년월일 (선택)</p>
+        <p className="mb-1 text-[13px] font-medium text-gray-500">생년월일 (선택)</p>
         <input
           type="date"
           value={dob}
           onChange={(e) => setDob(e.target.value)}
-          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+          className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
         />
       </div>
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <p className="text-[11px] font-medium text-gray-500">첫 방문일 (시작일)</p>
+          <p className="text-[13px] font-medium text-gray-500">첫 방문일 (시작일)</p>
           {firstVisit && (
             <button
               type="button"
               onClick={() => setFirstVisit("")}
-              className="text-[11px] font-medium text-gray-400 underline hover:text-gray-600"
+              className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
             >
               비우기
             </button>
@@ -191,16 +191,16 @@ function StudentEditForm({
           type="date"
           value={firstVisit}
           onChange={(e) => handleFirstVisitChange(e.target.value)}
-          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+          className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
         />
-        <p className="mt-1 text-[11px] text-gray-400">
+        <p className="mt-1 text-[13px] text-gray-500">
           첫 방문일 이후 주수만 출석률 계산에 넣어요. 반을 옮겨도 이 날짜는 그대로 남아요.
         </p>
       </div>
 
       {showVisitType && (
         <div className="rounded-lg border border-gray-200 bg-gray-50 p-2">
-          <p className="mb-1.5 text-[11px] font-medium text-gray-600">방문 유형</p>
+          <p className="mb-1.5 text-[13px] font-medium text-gray-600">방문 유형</p>
           <div className="flex gap-1.5">
             {VISIT_TYPE_OPTIONS.map((o) => {
               const active = visitType === o.value;
@@ -209,9 +209,9 @@ function StudentEditForm({
                   key={o.value}
                   type="button"
                   onClick={() => selectVisitType(o.value)}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ring-1 transition-colors ${
+                  className={`flex-1 rounded-lg py-2 text-[14px] font-semibold ring-1 transition-colors ${
                     active
-                      ? "bg-gray-900 text-white ring-gray-900"
+                      ? "bg-honey-100 text-honey-700 ring-honey-300"
                       : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50"
                   }`}
                 >
@@ -220,18 +220,18 @@ function StudentEditForm({
               );
             })}
           </div>
-          <p className="mt-1 text-[11px] text-gray-400">
+          <p className="mt-1 text-[13px] text-gray-500">
             1회 체험·단기 방문은 평균 출석률에서 빠져요. 선택한 버튼을 다시 누르면 해제(정규 학생).
           </p>
           {visitType === "short_term" && (
             <div className="mt-2">
               <div className="mb-1 flex items-center justify-between">
-                <p className="text-[11px] font-medium text-gray-500">종료 예정일</p>
+                <p className="text-[13px] font-medium text-gray-500">종료 예정일</p>
                 {visitEnd && (
                   <button
                     type="button"
                     onClick={() => setVisitEnd("")}
-                    className="text-[11px] font-medium text-gray-400 underline hover:text-gray-600"
+                    className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
                   >
                     비우기
                   </button>
@@ -241,9 +241,9 @@ function StudentEditForm({
                 type="date"
                 value={visitEnd}
                 onChange={(e) => setVisitEnd(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
               />
-              <p className="mt-1 text-[11px] text-gray-400">
+              <p className="mt-1 text-[13px] text-gray-500">
                 기본값: 첫 방문일 + 14일. 종료일이 지나면 &apos;기간 종료&apos;로 표시돼요.
               </p>
             </div>
@@ -252,14 +252,14 @@ function StudentEditForm({
       )}
 
       <div>
-        <p className="mb-1 text-[11px] font-medium text-gray-500">메모 (선택)</p>
+        <p className="mb-1 text-[13px] font-medium text-gray-500">메모 (선택)</p>
         <input
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="예: 미국에서 2주 방문 · 이름 확인 필요"
           maxLength={120}
-          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+          className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
         />
       </div>
 
@@ -268,16 +268,16 @@ function StudentEditForm({
         value={contact}
         onChange={(e) => setContact(formatPhone(e.target.value))}
         placeholder="010-0000-0000"
-        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
       {allGroups.filter((g) => g.id !== groupId).length > 0 && (
         <div className="rounded-lg border border-gray-200 p-2">
-          <p className="mb-1.5 text-xs font-medium text-gray-500">그룹 이동</p>
+          <p className="mb-1.5 text-[13px] font-medium text-gray-500">그룹 이동</p>
           <div className="flex gap-2">
             <select
               value={targetGroup}
               onChange={(e) => setTargetGroup(e.target.value)}
-              className="flex-1 rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:border-gray-900 focus:outline-none"
+              className="flex-1 rounded-lg border border-gray-200 px-2.5 py-2 text-[14px] focus:border-gray-900 focus:outline-none"
             >
               <option value={groupId}>현재 그룹 유지</option>
               {allGroups
@@ -303,21 +303,21 @@ function StudentEditForm({
                 });
               }}
               disabled={targetGroup === groupId || isPending}
-              className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              className="rounded-lg bg-gray-900 px-3.5 py-2 text-[14px] font-semibold text-white disabled:opacity-40"
             >
               이동
             </button>
           </div>
           {movingToRegular && hasVisitInfo && (
-            <label className="mt-2 flex items-start gap-2 text-[11px] text-gray-600">
+            <label className="mt-2 flex items-start gap-2 text-[13px] text-gray-600">
               <input
                 type="checkbox"
                 checked={convertToRegular}
                 onChange={(e) => setConvertToRegular(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 accent-gray-900"
+                className="mt-0.5 h-3.5 w-3.5 accent-honey-600"
               />
               <span>
-                정규 학생로 전환 <span className="text-gray-400">(방문 유형·종료일 비우기)</span>
+                정규 학생로 전환 <span className="text-gray-500">(방문 유형·종료일 비우기)</span>
               </span>
             </label>
           )}
@@ -329,14 +329,14 @@ function StudentEditForm({
           type="button"
           onClick={handleSave}
           disabled={isPending}
-          className="flex-1 rounded-lg bg-gray-900 py-2 text-xs font-semibold text-white disabled:opacity-60"
+          className="flex-1 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white disabled:opacity-60"
         >
           저장
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 rounded-lg bg-gray-100 py-2 text-xs font-semibold text-gray-600"
+          className="flex-1 rounded-lg bg-gray-100 py-2.5 text-[14px] font-semibold text-gray-600"
         >
           취소
         </button>
@@ -702,15 +702,15 @@ export function AttendanceSheet({
   return (
     <div>
       {/* 출석 요약 헤더 */}
-      <div className="mb-4 flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3">
+      <div className="mb-4 flex items-center justify-between rounded-2xl border border-butter-200 bg-butter-100 px-4 py-3.5">
         <div>
-          <p className="text-xs font-medium text-gray-500">출석</p>
-          <p className="text-lg font-semibold text-gray-900">
+          <p className="text-[13px] font-semibold text-ink-soft">출석</p>
+          <p className="text-[22px] font-bold text-gray-900">
             {presentCount}
-            <span className="text-sm font-normal text-gray-400"> / {orderedStudents.length}</span>
+            <span className="text-[15px] font-medium text-ink-soft"> / {orderedStudents.length}</span>
           </p>
         </div>
-        <div className="flex gap-3 text-xs text-gray-500">
+        <div className="flex gap-3 text-[13px] font-medium text-ink-soft">
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             출석
@@ -727,7 +727,7 @@ export function AttendanceSheet({
         <button
           type="button"
           onClick={() => setShowBulkModal(true)}
-          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white py-2.5 text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-50 active:scale-[0.99]"
+          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-honey-300 bg-honey-100 py-3 text-[15px] font-semibold text-honey-700 transition-colors hover:bg-honey-200 active:scale-[0.99]"
         >
           <span>⭐</span> 여러 명에게 달란트 주기
         </button>
@@ -738,7 +738,7 @@ export function AttendanceSheet({
         {orderedStudents.map((student, index) => {
           if (editingId === student.id) {
             return (
-              <li key={student.id} className="rounded-xl bg-white p-3 border border-gray-200">
+              <li key={student.id} className="rounded-2xl bg-white p-4 border border-gray-200">
                 <StudentEditForm
                   student={student}
                   groupId={groupId}
@@ -771,43 +771,43 @@ export function AttendanceSheet({
               onTouchStart={(e) => handleTouchStart(e, index)}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
-              className={`rounded-xl bg-white p-3 border border-gray-200 transition-opacity ${
+              className={`rounded-2xl bg-white p-4 border border-gray-200 transition-opacity ${
                 dragIndex === index ? "opacity-50" : "opacity-100"
               }`}
               style={{ touchAction: isDraggingTouch ? "none" : "auto" }}
             >
               <div className="mb-2.5 flex items-start gap-2">
                 {/* 드래그 핸들 */}
-                <span className="mt-0.5 cursor-grab shrink-0 text-gray-300 active:cursor-grabbing">
+                <span className="mt-0.5 cursor-grab shrink-0 text-gray-400 active:cursor-grabbing">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
                   </svg>
                 </span>
                 {/* 번호 */}
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[13px] font-semibold text-gray-500">
                   {index + 1}
                 </span>
                 {/* 이름/학년/연락처 */}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-medium text-gray-900">
+                    <p className="text-[17px] font-bold leading-snug text-gray-900">
                       {formatStudentDisplayName(student.name)}
                     </p>
                     {visitBadge && (
                       <span
-                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${visitBadge.className}`}
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[13px] font-semibold ring-1 ${visitBadge.className}`}
                       >
                         {visitBadge.label}
                       </span>
                     )}
                   </div>
                   {student.note && (
-                    <p className="truncate text-[11px] text-gray-500" title={student.note}>
+                    <p className="mt-0.5 truncate text-[13px] text-gray-500" title={student.note}>
                       {student.note}
                     </p>
                   )}
                   {(student.grade || student.dob) && (
-                    <p className="text-xs font-semibold text-gray-600">
+                    <p className="mt-0.5 text-[13px] font-semibold text-gray-600">
                       {student.grade && gradeLabel(student.grade)}
                       {student.grade && student.dob && " · "}
                       {student.dob}
@@ -816,7 +816,7 @@ export function AttendanceSheet({
                   {student.contactInfo && (
                     <a
                       href={`tel:${student.contactInfo.replace(/\D/g, "")}`}
-                      className="text-xs text-gray-500 underline underline-offset-2 hover:text-gray-900"
+                      className="text-[13px] text-gray-500 underline underline-offset-2 hover:text-gray-900"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {student.contactInfo}
@@ -829,13 +829,13 @@ export function AttendanceSheet({
                       <button
                         type="button"
                         onClick={() => setSheetStudentId(student.id)}
-                        className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold ring-1 ring-gray-200 hover:bg-gray-50"
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[13px] font-semibold ring-1 ring-gray-200 hover:bg-gray-50"
                       >
-                        <span className="text-gray-400">출석</span>
+                        <span className="text-gray-500">출석</span>
                         <span className={rateTextColor(stat.percentage)}>
                           {stat.percentage === null ? "-" : `${stat.percentage}%`}
                         </span>
-                        <span className="font-normal text-gray-400">
+                        <span className="font-normal text-gray-500">
                           ({stat.presentCount}/{stat.eligibleWeeks})
                         </span>
                       </button>
@@ -843,13 +843,13 @@ export function AttendanceSheet({
                         <button
                           type="button"
                           onClick={() => setSheetStudentId(student.id)}
-                          className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100"
+                          className="inline-flex items-center gap-1 rounded-full bg-honey-100 px-2.5 py-1 text-[13px] font-semibold text-honey-700 ring-1 ring-honey-300 hover:bg-honey-200"
                         >
                           ⭐ {totalTalent}
                         </button>
                       )}
                       {student.firstVisitDate && (
-                        <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-500 ring-1 ring-gray-200">
+                        <span className="inline-flex items-center rounded-full bg-gray-50 px-2.5 py-1 text-[13px] font-medium text-gray-500 ring-1 ring-gray-200">
                           첫 방문 {student.firstVisitDate}
                         </span>
                       )}
@@ -875,14 +875,14 @@ export function AttendanceSheet({
                   <button
                     type="button"
                     onClick={() => setEditingId(student.id)}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                    className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                   >
                     수정
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRemoveStudent(student.id)}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-gray-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-gray-500 hover:bg-rose-50 hover:text-rose-600"
                   >
                     삭제
                   </button>
@@ -896,7 +896,7 @@ export function AttendanceSheet({
                     key={opt.value}
                     type="button"
                     onClick={() => setStatus(student.id, opt.value)}
-                    className={`flex-1 rounded-lg border py-2 text-xs font-medium transition-colors ${
+                    className={`flex-1 rounded-lg border py-2.5 text-[14px] font-semibold transition-colors ${
                       statuses[student.id] === opt.value
                         ? opt.activeClass
                         : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
@@ -914,18 +914,18 @@ export function AttendanceSheet({
       {/* 추가 폼 */}
       <div className="mt-3">
         {showAddForm ? (
-          <div className="space-y-2 rounded-xl bg-white p-3 border border-gray-200">
+          <div className="space-y-2 rounded-2xl bg-white p-4 border border-gray-200">
             <input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="이름"
-              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
             />
             <select
               value={newGrade}
               onChange={(e) => setNewGrade(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
             >
               <option value="">학년 (선택)</option>
               {GRADE_OPTIONS.map((o) => (
@@ -935,22 +935,22 @@ export function AttendanceSheet({
               ))}
             </select>
             <div>
-              <p className="mb-1 text-[11px] font-medium text-gray-500">생년월일 (선택)</p>
+              <p className="mb-1 text-[13px] font-medium text-gray-500">생년월일 (선택)</p>
               <input
                 type="date"
                 value={newDob}
                 onChange={(e) => setNewDob(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
               />
             </div>
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <p className="text-[11px] font-medium text-gray-500">첫 방문일 (시작일)</p>
+                <p className="text-[13px] font-medium text-gray-500">첫 방문일 (시작일)</p>
                 {newFirstVisit && (
                   <button
                     type="button"
                     onClick={() => setNewFirstVisit("")}
-                    className="text-[11px] font-medium text-gray-400 underline hover:text-gray-600"
+                    className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
                   >
                     비우기
                   </button>
@@ -960,9 +960,9 @@ export function AttendanceSheet({
                 type="date"
                 value={newFirstVisit}
                 onChange={(e) => handleNewFirstVisitChange(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
               />
-              <p className="mt-1 text-[11px] text-gray-400">
+              <p className="mt-1 text-[13px] text-gray-500">
                 {groupId === "G" || groupId === "N"
                   ? "방문·신규 반은 오늘 날짜가 자동으로 들어가요. 비워도 됩니다."
                   : "비워 두어도 돼요. 넣으면 그 날짜 이후 주수부터 출석률에 들어가요."}
@@ -970,7 +970,7 @@ export function AttendanceSheet({
             </div>
             {showAddVisitType && (
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-2">
-                <p className="mb-1.5 text-[11px] font-medium text-gray-600">방문 유형</p>
+                <p className="mb-1.5 text-[13px] font-medium text-gray-600">방문 유형</p>
                 <div className="flex gap-1.5">
                   {VISIT_TYPE_OPTIONS.map((o) => {
                     const active = newVisitType === o.value;
@@ -979,9 +979,9 @@ export function AttendanceSheet({
                         key={o.value}
                         type="button"
                         onClick={() => selectNewVisitType(o.value)}
-                        className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ring-1 transition-colors ${
+                        className={`flex-1 rounded-lg py-2 text-[14px] font-semibold ring-1 transition-colors ${
                           active
-                            ? "bg-gray-900 text-white ring-gray-900"
+                            ? "bg-honey-100 text-honey-700 ring-honey-300"
                             : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50"
                         }`}
                       >
@@ -990,18 +990,18 @@ export function AttendanceSheet({
                     );
                   })}
                 </div>
-                <p className="mt-1 text-[11px] text-gray-400">
+                <p className="mt-1 text-[13px] text-gray-500">
                   1회 체험·단기 방문은 평균 출석률에서 빠져요. 선택한 버튼을 다시 누르면 해제.
                 </p>
                 {newVisitType === "short_term" && (
                   <div className="mt-2">
                     <div className="mb-1 flex items-center justify-between">
-                      <p className="text-[11px] font-medium text-gray-500">종료 예정일</p>
+                      <p className="text-[13px] font-medium text-gray-500">종료 예정일</p>
                       {newVisitEnd && (
                         <button
                           type="button"
                           onClick={() => setNewVisitEnd("")}
-                          className="text-[11px] font-medium text-gray-400 underline hover:text-gray-600"
+                          className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
                         >
                           비우기
                         </button>
@@ -1011,9 +1011,9 @@ export function AttendanceSheet({
                       type="date"
                       value={newVisitEnd}
                       onChange={(e) => setNewVisitEnd(e.target.value)}
-                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                      className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
                     />
-                    <p className="mt-1 text-[11px] text-gray-400">
+                    <p className="mt-1 text-[13px] text-gray-500">
                       기본값: 첫 방문일 + 14일. 종료일이 지나면 &apos;기간 종료&apos;로 표시돼요.
                     </p>
                   </div>
@@ -1021,14 +1021,14 @@ export function AttendanceSheet({
               </div>
             )}
             <div>
-              <p className="mb-1 text-[11px] font-medium text-gray-500">메모 (선택)</p>
+              <p className="mb-1 text-[13px] font-medium text-gray-500">메모 (선택)</p>
               <input
                 type="text"
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
                 placeholder="예: 미국에서 2주 방문 · 이름 확인 필요"
                 maxLength={120}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
               />
             </div>
             <input
@@ -1036,7 +1036,7 @@ export function AttendanceSheet({
               value={newContact}
               onChange={(e) => setNewContact(formatPhone(e.target.value))}
               placeholder="010-0000-0000"
-              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
             />
 
             <div className="flex gap-2">
@@ -1044,14 +1044,14 @@ export function AttendanceSheet({
                 type="button"
                 onClick={handleAddStudent}
                 disabled={isPending}
-                className="flex-1 rounded-lg bg-gray-900 py-2 text-xs font-semibold text-white"
+                className="flex-1 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white"
               >
                 추가
               </button>
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="flex-1 rounded-lg bg-gray-100 py-2 text-xs font-semibold text-gray-600"
+                className="flex-1 rounded-lg bg-gray-100 py-2.5 text-[14px] font-semibold text-gray-600"
               >
                 취소
               </button>
@@ -1061,7 +1061,7 @@ export function AttendanceSheet({
           <button
             type="button"
             onClick={openAddForm}
-            className="w-full rounded-xl border border-dashed border-gray-300 py-2.5 text-sm font-medium text-gray-500 hover:border-gray-400 hover:bg-gray-50 hover:text-gray-700"
+            className="w-full rounded-2xl border border-dashed border-gray-300 py-3.5 text-[14px] font-semibold text-gray-500 hover:border-gray-400 hover:bg-gray-50 hover:text-gray-700"
           >
             + 학생 추가
           </button>
@@ -1069,19 +1069,19 @@ export function AttendanceSheet({
       </div>
 
       {message && (
-        <p className={`mt-3 text-center text-sm ${message === "저장했어요" ? "text-emerald-600" : "text-rose-600"}`}>
+        <p className={`mt-3 text-center text-[14px] font-semibold ${message === "저장했어요" ? "text-emerald-600" : "text-rose-600"}`}>
           {message}
         </p>
       )}
 
       {/* 저장 직후: 주일 출석 요약 1탭 복사 (참관/OB/게스트 칸 없이 학생/교사 수만) */}
       {message === "저장했어요" && (
-        <div className="mt-3 rounded-xl bg-white p-3 border border-gray-200">
+        <div className="mt-3 rounded-2xl bg-white p-4 border border-gray-200">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-gray-600">주일 출석 요약 (복사용)</p>
+            <p className="text-[13px] font-semibold text-gray-600">주일 출석 요약 (복사용)</p>
             <CopyButton text={summaryCopyText} label="출석 요약 복사" />
           </div>
-          <p className="mt-1.5 break-keep rounded-lg bg-gray-50 px-2.5 py-2 text-[11px] leading-relaxed text-gray-600 ring-1 ring-gray-200/60">
+          <p className="mt-1.5 break-keep rounded-lg bg-gray-50 px-2.5 py-2 text-[13px] leading-relaxed text-gray-600 ring-1 ring-gray-200/60">
             {summaryCopyText}
           </p>
         </div>
@@ -1091,14 +1091,14 @@ export function AttendanceSheet({
         type="button"
         onClick={handleSave}
         disabled={isPending}
-        className="mt-4 w-full rounded-xl bg-gray-900 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
+        className="mt-4 w-full rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
       >
         {isPending ? "저장 중…" : "출석 저장"}
       </button>
 
       {/* 달란트 일괄 적립 토스트 + 되돌리기 */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-xl bg-gray-900 px-4 py-3 text-xs font-medium text-white shadow-lg">
+        <div className="fixed bottom-20 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-xl bg-gray-900 px-4 py-3 text-[13px] font-medium text-white shadow-lg">
           <span>{toast.message}</span>
           {toast.undoIds && toast.undoIds.length > 0 && (
             <button

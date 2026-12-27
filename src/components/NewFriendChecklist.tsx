@@ -50,23 +50,23 @@ export function NewFriendChecklist({
   if (variant === "sheet") {
     return (
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-gray-200">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-gray-400">연락처</p>
+            <p className="text-[13px] font-medium text-gray-500">연락처</p>
             {hasContact ? (
-              <p className="truncate text-sm font-semibold text-gray-800">{contactInfo}</p>
+              <p className="truncate text-[15px] font-semibold text-gray-800">{contactInfo}</p>
             ) : (
-              <span className="mt-0.5 inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 ring-1 ring-gray-200">
+              <span className="mt-0.5 inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[13px] font-semibold text-gray-600 ring-1 ring-gray-200">
                 연락처 없음
               </span>
             )}
           </div>
           {hasContact ? (
-            <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+            <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[13px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
               입력됨
             </span>
           ) : (
-            <span className="shrink-0 text-[10px] text-gray-400">수정에서 추가</span>
+            <span className="shrink-0 text-[13px] text-gray-500">수정에서 추가</span>
           )}
         </div>
         <button
@@ -74,7 +74,7 @@ export function NewFriendChecklist({
           onClick={toggleInvited}
           disabled={isPending}
           aria-pressed={invited}
-          className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left ring-1 transition-colors disabled:opacity-60 ${
+          className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left ring-1 transition-colors disabled:opacity-60 ${
             invited
               ? "bg-emerald-50 ring-emerald-200 hover:bg-emerald-100"
               : "bg-white ring-gray-200 hover:bg-gray-50"
@@ -82,7 +82,7 @@ export function NewFriendChecklist({
         >
           <span className="flex items-center gap-2">
             <span
-              className={`flex h-4 w-4 items-center justify-center rounded border ${
+              className={`flex h-5 w-5 items-center justify-center rounded border ${
                 invited ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 bg-white"
               }`}
             >
@@ -92,10 +92,10 @@ export function NewFriendChecklist({
                 </svg>
               )}
             </span>
-            <span className="text-sm font-medium text-gray-700">밴드 초대</span>
+            <span className="text-[15px] font-semibold text-gray-700">밴드 초대</span>
           </span>
           <span
-            className={`text-[11px] font-semibold ${
+            className={`text-[13px] font-semibold ${
             invited ? "text-emerald-700" : "text-gray-500"
           }`}
           >
@@ -106,7 +106,7 @@ export function NewFriendChecklist({
                 : "미초대 · 눌러서 체크"}
           </span>
         </button>
-        {error && <p className="text-[11px] font-medium text-rose-600">{error}</p>}
+        {error && <p className="text-[13px] font-medium text-rose-600">{error}</p>}
       </div>
     );
   }
@@ -114,11 +114,11 @@ export function NewFriendChecklist({
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
       {hasContact ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
           연락처 ✓
         </span>
       ) : (
-        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600 ring-1 ring-gray-200">
+        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-[13px] font-semibold text-gray-600 ring-1 ring-gray-200">
           연락처 없음
         </span>
       )}
@@ -130,14 +130,14 @@ export function NewFriendChecklist({
         }}
         disabled={isPending}
         aria-pressed={invited}
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 transition-colors disabled:opacity-60 ${
+        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold ring-1 transition-colors disabled:opacity-60 ${
           invited
             ? "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100"
             : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50"
         }`}
       >
         <span
-          className={`flex h-3 w-3 items-center justify-center rounded-sm border ${
+          className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border ${
             invited ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 bg-white"
           }`}
         >
@@ -153,7 +153,7 @@ export function NewFriendChecklist({
             ? `밴드 초대 ✓ ${formatMonthDay(bandDate as string)}`
             : "밴드 초대"}
       </button>
-      {error && <span className="basis-full text-[10px] font-medium text-rose-600">{error}</span>}
+      {error && <span className="basis-full text-[13px] font-medium text-rose-600">{error}</span>}
     </div>
   );
 }
