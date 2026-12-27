@@ -16,7 +16,7 @@ import {
 } from "./groups";
 import { isExcludedFromAverage } from "./visitors";
 
-/** /report 4개 탭과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
+/** /report 3탭(학년별·학생별·헌금)과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
 export interface ReportStudentRow {
   id: string;
   /** DB 원본 이름 */
@@ -53,22 +53,6 @@ export interface ReportStudentRow {
   /** 총 달란트 = 출석 달란트 + 추가 달란트 */
   totalTalent: number;
   talentLogs: TalentLog[];
-}
-
-export interface ReportGroupSummary {
-  id: string;
-  name: string;
-  short: string;
-  teacher: string | null;
-  sortOrder: number;
-  /** 활성 학생 수 (교사 제외) */
-  activeStudents: number;
-  /** 학년별·담임별 리포트 대상(1~6학년 · A~E/G) 인원 */
-  includedCount: number;
-  /** 학년별·담임별 리포트 대상 평균 출석률 */
-  includedAvgPct: number | null;
-  /** 반 전체 활성 학생 평균 출석률 (출석률 탭 요약 카드) */
-  allAvgPct: number | null;
 }
 
 export interface OfferingMonthRow {
@@ -118,10 +102,8 @@ export interface ReportData {
   generatedAt: string;
   /** talent_logs 테이블 사용 가능 여부 (없으면 false, 달란트 0으로 표시) */
   talentAvailable: boolean;
-  /** 활성 학생 전원 (교사 제외, 65명) */
+  /** 활성 학생 전원 (교사 제외) */
   students: ReportStudentRow[];
-  /** groups 테이블 기준 반 목록 (교사 반 포함) */
-  groups: ReportGroupSummary[];
   offering: OfferingSummary;
   /** 해당 연도 출석 기록 주일 (최근 날짜 먼저) */
   weeks: string[];
@@ -161,7 +143,7 @@ export function buildYearOptions(
 }
 
 /**
- * 학년별·담임별 정리 대상: A~E 정규반 + G 방문반의 보고 연도 기준 1~6학년만.
+ * 학년별 리포트 대상: A~E 정규반 + G 방문반의 보고 연도 기준 1~6학년만.
  * 단, 1회 체험(one_time)·단기 방문(short_term) 학생은 정규 명단·평균 계산에서 자동 제외.
  */
 export function isIncludedInAcademicReport(row: ReportStudentRow): boolean {
@@ -222,16 +204,15 @@ export function buildGradeSummary(students: ReportStudentRow[]): GradeSummaryRow
   });
 }
 
-export interface RateGroupSummaryRow {
+export interface RateGroupOption {
   groupId: string;
   short: string;
   teacher: string | null;
   count: number;
-  avgPct: number | null;
 }
 
-/** 출석률 요약 카드 — 정규 반(A~E)만. G반(방문)·H반(Alumni)·N반(신규)은 제외하고, 학생이 없어도 A~E 5개를 항상 같은 순서로 돌려준다 */
-export function buildRateGroupSummary(students: ReportStudentRow[]): RateGroupSummaryRow[] {
+/** 학생별 탭 반 필터 칩 — 정규 반(A~E)만, 인원수·담임명만 제공하고 반별 출석률 %는 계산하지 않는다 */
+export function buildRateGroupOptions(students: ReportStudentRow[]): RateGroupOption[] {
   const regular = students.filter((s) => isRegularGroup(s.groupId));
   return REGULAR_GROUP_IDS.map((groupId) => {
     const rows = regular.filter((s) => s.groupId === groupId);
@@ -240,7 +221,6 @@ export function buildRateGroupSummary(students: ReportStudentRow[]): RateGroupSu
       short: groupShortLabel(groupId),
       teacher: rows[0]?.teacher ?? null,
       count: rows.length,
-      avgPct: averageRate(rows.map((r) => r.percentage)),
     };
   });
 }
@@ -268,7 +248,7 @@ export const RATE_SORT_OPTIONS: { value: RateSortKey; label: string }[] = [
   { value: "talent", label: "달란트순" },
 ];
 
-/** 출석률 탭: 검색·반 필터·정렬 */
+/** 학생별 탭: 검색·반 필터·정렬 */
 export function filterAndSortRateRows(
   students: ReportStudentRow[],
   options: { groupId?: string | null; query?: string; sort?: RateSortKey }

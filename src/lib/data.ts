@@ -3,19 +3,17 @@ import { getGroupStyle } from "./group-styles";
 import { groupOrderIndex, groupShortLabel, isTeacherGroup } from "./groups";
 import { getSupabase, isSupabaseConfigured } from "./supabase/client";
 import { getKstToday, getKstYear } from "./dates";
-import { computeStudentStat, filterTalentLogsByYear, sumTalentLogs, averageRate } from "./attendance";
+import { computeStudentStat, filterTalentLogsByYear, sumTalentLogs } from "./attendance";
 import type { AttendanceDay, AttendanceDayStatus } from "./attendance";
 import { toVisitType } from "./visitors";
 import {
   gradeValueAndLabel,
-  isIncludedInAcademicReport,
   type NewFriendItem,
   type NewFriendSummary,
   type OfferingMonthRow,
   type OfferingSummary,
   type OfferingWeekRow,
   type ReportData,
-  type ReportGroupSummary,
   type ReportStudentRow,
 } from "./report";
 import {
@@ -33,7 +31,6 @@ import type {
   SundayDuty,
   TalentLog,
   VisitType,
-  WeeklyOffering,
 } from "./types";
 
 export type MonthlyStat = {
@@ -70,12 +67,6 @@ type DbNotice = {
   title: string;
   description: string | null;
   type: "event" | "announcement" | "holiday";
-};
-
-type DbOffering = {
-  group_id: string;
-  amount: number;
-  note: string | null;
 };
 
 type DbAttendance = {
@@ -300,35 +291,6 @@ export async function fetchNotices(): Promise<Notice[]> {
   return (data as DbNotice[]).map(toNotice);
 }
 
-export async function fetchAttendanceSummaryForWeek(weekDate: string): Promise<{
-  studentPresent: number;
-  studentTotal: number;
-  teacherPresent: number;
-  teacherTotal: number;
-}> {
-  if (!isSupabaseConfigured()) {
-    return { studentPresent: 0, studentTotal: 0, teacherPresent: 0, teacherTotal: 0 };
-  }
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from("attendance_records")
-    .select("member_type, status")
-    .eq("week_date", weekDate);
-  if (error) throw error;
-
-  let studentPresent = 0, studentTotal = 0, teacherPresent = 0, teacherTotal = 0;
-  (data ?? []).forEach((r) => {
-    if (r.member_type === "teacher") {
-      teacherTotal++;
-      if (r.status === "present") teacherPresent++;
-    } else {
-      studentTotal++;
-      if (r.status === "present") studentPresent++;
-    }
-  });
-  return { studentPresent, studentTotal, teacherPresent, teacherTotal };
-}
-
 /**
  * 주일 출석 요약(복사용) 상세 — 기등록(A~E) · 방문(G/N) · 반별 출석 · 교사(활성) 출석.
  * Alumni(H, OB) · 참관 · 게스트는 제외해요.
@@ -499,6 +461,45 @@ export async function fetchSundayDuties(
   return { duties, available: true };
 }
 
+type AttendanceWeekStatusRow = { week_date: string; status: string };
+
+/** 최근 12개월 차트용 — 주일 날짜와 출석 여부만 가볍게(학생 ID·구분 컬럼은 빼고) 조회 */
+async function fetchAttendanceStatusRows(
+  startDate: string,
+  endDate: string
+): Promise<AttendanceWeekStatusRow[]> {
+  const supabase = getSupabase();
+  const pageSize = 1000;
+  const pageQuery = (from: number) =>
+    supabase
+      .from("attendance_records")
+      .select("week_date, status")
+      .gte("week_date", startDate)
+      .lte("week_date", endDate)
+      .order("week_date")
+      .order("student_id")
+      .range(from, from + pageSize - 1);
+
+  const [first, second] = await Promise.all([pageQuery(0), pageQuery(pageSize)]);
+  if (first.error) throw first.error;
+  const rows = (first.data ?? []) as AttendanceWeekStatusRow[];
+  if (rows.length < pageSize) return rows;
+
+  if (second.error) throw second.error;
+  const secondRows = (second.data ?? []) as AttendanceWeekStatusRow[];
+  rows.push(...secondRows);
+  if (secondRows.length < pageSize) return rows;
+
+  for (let from = pageSize * 2; ; from += pageSize) {
+    const { data, error } = await pageQuery(from);
+    if (error) throw error;
+    const page = (data ?? []) as AttendanceWeekStatusRow[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+}
+
 export async function fetchMonthlyStats(): Promise<MonthlyStat[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
@@ -510,7 +511,7 @@ export async function fetchMonthlyStats(): Promise<MonthlyStat[]> {
   const endStr = `${todayYear}-12-31`;
 
   const [records, { data: offerings, error: offError }] = await Promise.all([
-    fetchAllAttendanceRows(startStr, endStr),
+    fetchAttendanceStatusRows(startStr, endStr),
     supabase
       .from("offerings")
       .select("week_date, amount")
@@ -558,38 +559,6 @@ export async function fetchMonthlyStats(): Promise<MonthlyStat[]> {
     offering: offeringByMonth[m] ?? 0,
   }));
 }
-
-export type AttendanceDayRecord = {
-  date: string;
-  status: "present" | "absent" | null; // null = 기록 없음
-};
-
-export type StudentAttendanceStat = {
-  studentId: string;
-  name: string;
-  groupId: string;
-  firstVisitDate: string | null;
-  visitType: VisitType | null;
-  visitEndDate: string | null;
-  note: string | null;
-  presentCount: number;
-  absentCount: number;
-  noRecordCount: number;
-  /** 출석률 분모 (첫 방문일 이후 기록 주수) */
-  eligibleWeeks: number;
-  /** 해당 연도 전체 기록 주수 */
-  allWeeks: number;
-  excludedWeeks: number;
-  /** eligibleWeeks가 0이면 null */
-  percentage: number | null;
-  history: AttendanceDayRecord[];
-};
-
-export type GroupAttendanceStat = {
-  groupId: string;
-  groupName: string;
-  students: StudentAttendanceStat[];
-};
 
 type AttendanceRow = {
   student_id: string;
@@ -834,70 +803,6 @@ export async function fetchRecordedYears(): Promise<number[]> {
   return years;
 }
 
-export async function fetchYearlyAttendanceStats(
-  year: number
-): Promise<GroupAttendanceStat[]> {
-  if (!isSupabaseConfigured()) return [];
-  const supabase = getSupabase();
-
-  const startDate = `${year}-01-01`;
-  const endDate = `${year}-12-31`;
-
-  const [{ data: groups, error: groupsError }, students, records] = await Promise.all([
-    supabase.from("groups").select("id, name").order("sort_order"),
-    fetchActiveStudentsSafe(),
-    fetchAllAttendanceRows(startDate, endDate),
-  ]);
-
-  if (groupsError) throw groupsError;
-
-  // 올해 기록이 있는 모든 주 (최근 날짜가 먼저)
-  const allWeeks = Array.from(new Set(records.map((r) => r.week_date))).sort((a, b) =>
-    b.localeCompare(a)
-  );
-
-  // 학생별 · 주별 상태
-  const statusMap: Record<string, Record<string, "present" | "absent">> = {};
-  records.forEach((r) => {
-    if (!statusMap[r.student_id]) statusMap[r.student_id] = {};
-    statusMap[r.student_id][r.week_date] = r.status as "present" | "absent";
-  });
-
-  return (groups ?? [])
-    .filter((g) => !isTeacherGroup(g.id))
-    .map((g) => {
-      const groupStudents = students
-        .filter((s) => s.group_id === g.id)
-        .map((s) => {
-          const stat = computeStudentStat(allWeeks, statusMap[s.id], s.first_visit_date ?? null);
-          return {
-            studentId: s.id,
-            name: formatStudentDisplayName(s.name),
-            groupId: g.id,
-            firstVisitDate: s.first_visit_date ?? null,
-            visitType: s.visit_type,
-            visitEndDate: s.visit_end_date,
-            note: s.note,
-            presentCount: stat.presentCount,
-            absentCount: stat.absentCount,
-            noRecordCount: stat.noRecordCount,
-            eligibleWeeks: stat.eligibleWeeks,
-            allWeeks: stat.totalWeeks,
-            excludedWeeks: stat.excludedWeeks,
-            percentage: stat.percentage,
-            history: stat.history as AttendanceDayRecord[],
-          };
-        })
-        .sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1));
-
-      return {
-        groupId: g.id,
-        groupName: g.name,
-        students: groupStudents,
-      };
-    });
-}
-
 function emptyOfferingSummary(year: number): OfferingSummary {
   const months: OfferingMonthRow[] = Array.from({ length: 12 }, (_, i) => {
     const mm = String(i + 1).padStart(2, "0");
@@ -1037,7 +942,7 @@ function buildOfferingSummary(
   };
 }
 
-/** /report 4개 탭 + 엑셀 다운로드용 전체 데이터 */
+/** /report 3탭(학년별·학생별·헌금) + 엑셀 다운로드용 전체 데이터 */
 export async function fetchReportData(year: number): Promise<ReportData> {
   if (!isSupabaseConfigured()) {
     return {
@@ -1045,7 +950,6 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       generatedAt: getKstToday(),
       talentAvailable: true,
       students: [],
-      groups: [],
       offering: emptyOfferingSummary(year),
       weeks: [],
       newFriends: { total: 0, missingContact: [], notInvited: [] },
@@ -1146,27 +1050,6 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     };
   });
 
-  const groups: ReportGroupSummary[] = groupRows
-    .filter((g) => !isTeacherGroup(g.id))
-    .map((g) => {
-      const rows = students.filter((s) => s.groupId === g.id);
-      const included = rows.filter(isIncludedInAcademicReport);
-      return {
-        id: g.id,
-        name: g.name,
-        short: groupShortLabel(g.id),
-        teacher: g.teacher,
-        sortOrder: g.sort_order,
-        activeStudents: rows.length,
-        includedCount: included.length,
-        includedAvgPct: averageRate(included.map((r) => r.percentage)),
-        allAvgPct: averageRate(rows.map((r) => r.percentage)),
-      };
-    })
-    .sort(
-      (a, b) => groupOrderIndex(a.id) - groupOrderIndex(b.id) || a.sortOrder - b.sortOrder
-    );
-
   const offering = buildOfferingSummary(
     year,
     records,
@@ -1201,7 +1084,6 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     generatedAt: getKstToday(),
     talentAvailable,
     students,
-    groups,
     offering,
     weeks: weeksDesc,
     newFriends,

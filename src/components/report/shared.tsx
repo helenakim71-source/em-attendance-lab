@@ -57,13 +57,15 @@ export function TableShell({
 export function Th({
   children,
   align = "left",
+  tight = false,
 }: {
   children: React.ReactNode;
   align?: "left" | "right" | "center";
+  tight?: boolean;
 }) {
   return (
     <th
-      className={`whitespace-nowrap px-3 py-2.5 text-[13px] font-semibold ${
+      className={`whitespace-nowrap ${tight ? "px-2" : "px-3"} py-2.5 text-[13px] font-semibold ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       }`}
     >
@@ -75,15 +77,17 @@ export function Th({
 export function Td({
   children,
   align = "left",
+  tight = false,
   className = "",
 }: {
   children: React.ReactNode;
   align?: "left" | "right" | "center";
+  tight?: boolean;
   className?: string;
 }) {
   return (
     <td
-      className={`whitespace-nowrap px-3 py-2.5 text-[13px] ${
+      className={`whitespace-nowrap ${tight ? "px-2" : "px-3"} py-2.5 text-[13px] ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       } ${className}`}
     >

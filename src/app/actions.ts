@@ -36,10 +36,8 @@ export async function saveAttendance(
     .from("attendance_records")
     .upsert(rows, { onConflict: "student_id,week_date" });
   if (error) return { ok: false, error: error.message };
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/offering");
-  revalidatePath("/");
-  revalidatePath("/report");
+  // 화면은 AttendanceSheet가 로컬 상태로 바로 반영해요.
+  // force-dynamic 페이지라 다음 이동 때마다 서버에서 새로 읽어요(불필요한 현재 화면 재렌더 제거 → 저장 반응 빠름).
   return { ok: true };
 }
 
@@ -423,7 +421,8 @@ export async function addTalentLog(
     return { ok: false, error: error.message };
   }
 
-  revalidateStudentViews(groupId);
+  // 달란트 기록은 화면(AttendanceSheet·StudentDetailSheet)이 로컬 상태로 바로 반영해요.
+  // force-dynamic 페이지라 다음 이동 때마다 서버에서 새로 읽어요(현재 화면 재렌더 생략 → 저장 반응 빠름).
   return {
     ok: true,
     log: {
@@ -438,8 +437,7 @@ export async function addTalentLog(
 }
 
 export async function deleteTalentLog(
-  id: string,
-  groupId: string
+  id: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   if (!id) return { ok: false, error: "기록을 찾을 수 없어요." };
@@ -454,7 +452,6 @@ export async function deleteTalentLog(
     }
     return { ok: false, error: error.message };
   }
-  revalidateStudentViews(groupId);
   return { ok: true };
 }
 
@@ -552,17 +549,13 @@ export async function addTalentLogsBulk(
     createdAt: row.created_at ?? null,
   }));
 
-  Array.from(new Set(targets.map((e) => e.groupId).filter(Boolean))).forEach((gid) =>
-    revalidateStudentViews(gid)
-  );
-  revalidatePath("/groups/[groupId]", "page");
+  // 일괄 적립도 화면이 로컬 상태로 바로 반영해요(첫 토스트에 되돌리기 포함).
   return { ok: true, logs, skippedCount };
 }
 
 /** 일괄 적립 되돌리기 — 방금 넣은 달란트 기록을 한 번에 삭제 */
 export async function deleteTalentLogsBulk(
-  ids: string[],
-  groupIds: string[] = []
+  ids: string[]
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   const cleanIds = Array.from(new Set((ids ?? []).filter(Boolean)));
@@ -578,10 +571,6 @@ export async function deleteTalentLogsBulk(
     }
     return { ok: false, error: error.message };
   }
-  revalidatePath("/");
-  revalidatePath("/report");
-  Array.from(new Set(groupIds.filter(Boolean))).forEach((gid) => revalidatePath(`/groups/${gid}`));
-  revalidatePath("/groups/[groupId]", "page");
   return { ok: true };
 }
 
@@ -612,7 +601,7 @@ export async function updateStudentBandInvited(
     return { ok: false, error: error.message };
   }
 
-  revalidateStudentViews(groupId);
+  // 밴드 초대일은 화면이 onChange로 로컬 상태에 바로 반영해요.
   return { ok: true, bandInvitedAt: normalized };
 }
 
@@ -676,33 +665,6 @@ export async function reorderStudents(
   const failed = results.find((r) => r.error);
   if (failed?.error) return { ok: false, error: failed.error.message };
   return { ok: true };
-}
-
-function ordinalSuffix(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return s[(v - 20) % 10] || s[v] || s[0];
-}
-
-function nextGrade(raw: string): string | null {
-  const text = raw.trim();
-  if (!text) return null;
-
-  const lower = text.toLowerCase();
-  if (["k", "kindergarten", "kinder", "킨더", "유치부", "유치원"].includes(lower)) {
-    return "1st";
-  }
-
-  const match = text.match(/(\d{1,2})/);
-  if (!match) return null;
-
-  const current = Number(match[1]);
-  if (current >= 12) return null; // 졸업 학년은 자동 변경 안 함
-
-  const next = current + 1;
-  return text.replace(/(\d{1,2})(st|nd|rd|th)?/i, (_m, _d, suffix) =>
-    suffix ? `${next}${ordinalSuffix(next)}` : `${next}`
-  );
 }
 
 export async function upgradeAllGrades(): Promise<{

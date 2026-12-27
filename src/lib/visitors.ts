@@ -18,7 +18,7 @@ export function toVisitType(value: unknown): VisitType | null {
 }
 
 /**
- * 단기 방문·1회 체험 학생은 평균 출석률(리포트 전체 평균 · 학년별/담임별 정규 명단 평균)에서 제외.
+ * 단기 방문·1회 체험 학생은 평균 출석률(리포트 전체 평균 · 학년별 정규 명단 평균)에서 제외.
  * 등록 대기(pending)는 제외하지 않음.
  */
 export function isExcludedFromAverage(

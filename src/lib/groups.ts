@@ -1,7 +1,7 @@
 /** 반 표시 순서 (리포트·요약 정렬에 사용) */
 export const GROUP_ORDER = ["A", "B", "C", "D", "E", "G", "H", "N", "TEACHER"] as const;
 
-/** 리포트 '학년별 정리 / 담임별 정리'에 포함하는 반 (정규 A~E + 방문 G) */
+/** 리포트 '학년별'과 '학생별'에 포함하는 반 (정규 A~E + 방문 G) */
 export const ACADEMIC_GROUP_IDS = ["A", "B", "C", "D", "E", "G"] as const;
 
 /** 정규반 (A~E) — 방문 G·신규 N 반에서 이 반으로 이동하면 '정규 학생 전환(방문 유형 비우기)' 선택 */

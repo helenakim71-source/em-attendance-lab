@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { addTalentLogsBulk } from "@/app/actions";
 import { QUICK_TALENT_AMOUNTS, TALENT_REASON_CHIPS, formatSignedAmount } from "@/lib/attendance";
 import { groupShortLabel } from "@/lib/groups";
+import { Spinner } from "@/components/Spinner";
 import type { TalentLog } from "@/lib/types";
 
 export interface BulkTalentStudent {
@@ -319,8 +320,9 @@ export function BulkTalentModal({
             type="button"
             onClick={handleSave}
             disabled={saving || validSelectedIds.length === 0}
-            className="flex-1 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-50"
           >
+            {saving && <Spinner />}
             {saving
               ? "저장 중…"
               : validSelectedIds.length > 0

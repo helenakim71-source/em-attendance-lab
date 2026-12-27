@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
-import { BottomNav } from "@/components/BottomNav";
 import { CopyButton } from "@/components/CopyButton";
 import { GroupCard } from "@/components/GroupCard";
 import { NewFriendBadges } from "@/components/NewFriendBadges";
 import { SetupBanner } from "@/components/SetupBanner";
-import { formatMonthDay, formatWeekLabel, getSundayDate } from "@/lib/dates";
+import { formatWeekLabel, getSundayDate } from "@/lib/dates";
 import {
   fetchGroups,
   fetchAttendanceCompletedGroups,
@@ -86,25 +85,12 @@ export default async function HomePage() {
       )}
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
-        <section className="mb-3 rounded-2xl border border-butter-200 bg-butter-100 p-5">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-honey-500" />
-            <p className="text-[13px] font-semibold text-ink-soft">
-              {formatWeekLabel(weekDate)}
-            </p>
-          </div>
-          <h2 className="mt-1.5 text-[22px] font-bold text-gray-900">EM Children</h2>
-          <p className="mt-1.5 text-[15px] text-ink-soft">
-            출석할 반을 선택하세요.
-          </p>
-        </section>
-
         {/* 이번 주일 출석 요약 — 1탭 복사 (참관/OB/게스트 칸 제외, 학생/교사 수만) */}
         <section className="mb-3 rounded-2xl border border-butter-200 bg-butter-100 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-ink-soft">
-                {formatMonthDay(weekDate)} 주일 출석 요약
+                {formatWeekLabel(weekDate)}
               </p>
               <p className="mt-1 text-[22px] font-bold text-gray-900">
                 학생 {summaryStudentTotal}
@@ -184,8 +170,6 @@ export default async function HomePage() {
           </p>
         ) : null}
       </main>
-
-      <BottomNav />
     </div>
   );
 }

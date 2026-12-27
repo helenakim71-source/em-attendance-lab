@@ -63,7 +63,7 @@ export function CopyButton({
         onClick={handleCopy}
         disabled={disabled}
         title={disabled ? disabledHint : text}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[14px] font-semibold transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-[14px] font-semibold transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
           state === "copied"
             ? "bg-emerald-600 text-white"
             : state === "failed"

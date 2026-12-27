@@ -1,5 +1,5 @@
+import type { Metadata } from "next";
 import { AppHeader } from "@/components/AppHeader";
-import { BottomNav } from "@/components/BottomNav";
 import { SetupBanner } from "@/components/SetupBanner";
 import { ReportView } from "@/components/report/ReportView";
 import { getKstToday, getKstYear, parseYearParam } from "@/lib/dates";
@@ -8,6 +8,10 @@ import { buildYearOptions, type ReportData } from "@/lib/report";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "리포트",
+};
 
 export default async function ReportPage({
   searchParams,
@@ -46,7 +50,7 @@ export default async function ReportPage({
 
   return (
     <div className="flex min-h-full flex-col bg-[#FDFCF9]">
-      <AppHeader title="리포트" subtitle="학년별 · 담임별 · 출석률 · 헌금 집계" />
+      <AppHeader title="리포트" subtitle="학년별 · 학생별 · 헌금" />
       {!configured && <SetupBanner />}
 
       {error && (
@@ -56,9 +60,8 @@ export default async function ReportPage({
       )}
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
-        {data && <ReportView data={data} years={years} currentYear={currentYear} />}
+        {data && <ReportView data={data} years={years} />}
       </main>
-      <BottomNav />
     </div>
   );
 }

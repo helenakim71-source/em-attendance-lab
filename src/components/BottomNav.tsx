@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const NAV_ITEMS = [
   {
     href: "/",
-    label: "홈",
+    label: "출석",
     match: (path: string) => path === "/" || path.startsWith("/groups"),
     icon: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">
@@ -59,7 +59,7 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex flex-1 flex-col items-center gap-1 pb-2 pt-2 transition-colors ${
+              className={`flex flex-1 flex-col items-center gap-1 pb-2 pt-2 transition-colors active:scale-[0.96] ${
                 isActive
                   ? "text-[#9A7B2C]"
                   : "text-gray-500 hover:text-gray-700"

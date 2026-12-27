@@ -8,6 +8,7 @@ import { koreanGradeLabelForYear } from "@/lib/grades";
 import { isVisitorGroup } from "@/lib/groups";
 import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
 import { NewFriendChecklist } from "@/components/NewFriendChecklist";
+import { Spinner } from "@/components/Spinner";
 import {
   QUICK_TALENT_AMOUNTS,
   TALENT_REASON_CHIPS,
@@ -129,7 +130,7 @@ export function StudentDetailSheet({
     }
     setDeletingId(log.id);
     setError(null);
-    const result = await deleteTalentLog(log.id, groupId);
+    const result = await deleteTalentLog(log.id);
     setDeletingId(null);
     if (!result.ok) {
       setError(result.error ?? "삭제하지 못했어요. 잠시 뒤 다시 해 주세요.");
@@ -256,7 +257,7 @@ export function StudentDetailSheet({
           )}
           {isExcludedFromAverage(student.visitType) && (
             <p className="mt-0.5 text-[13px] text-gray-600">
-              {student.visitType === "one_time" ? "1회 체험" : "단기 방문"} 학생은 평균 출석률(전체·학년별·담임별)에서 빠져요.
+              {student.visitType === "one_time" ? "1회 체험" : "단기 방문"} 학생은 평균 출석률에서 빠져요.
             </p>
           )}
 
@@ -382,9 +383,10 @@ export function StudentDetailSheet({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="w-full rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
             >
-              {saving ? "저장 중…" : "저장"}
+              {saving && <Spinner />}
+              {saving ? "저장 중…" : "달란트 저장"}
             </button>
           </div>
         ) : (

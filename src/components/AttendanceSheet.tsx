@@ -29,6 +29,7 @@ import { StudentDetailSheet } from "@/components/StudentDetailSheet";
 import { BulkTalentModal, type BulkTalentGroup } from "@/components/BulkTalentModal";
 import { CopyButton } from "@/components/CopyButton";
 import { NewFriendChecklist } from "@/components/NewFriendChecklist";
+import { Spinner } from "@/components/Spinner";
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -152,7 +153,7 @@ function StudentEditForm({
       />
       <div>
         <p className="mb-1 text-[13px] font-medium text-gray-500">
-          학년 <span className="font-normal">(2027학년도 기준 DB 원본)</span>
+          학년 <span className="font-normal">(2027학년도 기준)</span>
         </p>
         <select
           value={grade}
@@ -169,9 +170,6 @@ function StudentEditForm({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-[13px] text-gray-500">
-          저장되는 값은 2027학년도 기준 원본이에요. 화면에는 보고 있는 주일의 연도에 맞춰 보정해 보여요.
-        </p>
       </div>
       <div>
         <p className="mb-1 text-[13px] font-medium text-gray-500">생년월일 (선택)</p>
@@ -184,7 +182,7 @@ function StudentEditForm({
       </div>
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <p className="text-[13px] font-medium text-gray-500">첫 방문일 (시작일)</p>
+          <p className="text-[13px] font-medium text-gray-500">첫 방문일</p>
           {firstVisit && (
             <button
               type="button"
@@ -202,7 +200,7 @@ function StudentEditForm({
           className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
         />
         <p className="mt-1 text-[13px] text-gray-500">
-          첫 방문일 이후 주수만 출석률 계산에 넣어요. 반을 옮겨도 이 날짜는 그대로 남아요.
+          이 날짜 이후 주수로 출석률을 계산해요.
         </p>
       </div>
 
@@ -229,7 +227,7 @@ function StudentEditForm({
             })}
           </div>
           <p className="mt-1 text-[13px] text-gray-500">
-            1회 체험·단기 방문은 평균 출석률에서 빠져요. 선택한 버튼을 다시 누르면 해제(정규 학생).
+            다시 누르면 해제(정규 학생)
           </p>
           {visitType === "short_term" && (
             <div className="mt-2">
@@ -251,9 +249,6 @@ function StudentEditForm({
                 onChange={(e) => setVisitEnd(e.target.value)}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
               />
-              <p className="mt-1 text-[13px] text-gray-500">
-                기본값: 첫 방문일 + 14일. 종료일이 지나면 &apos;기간 종료&apos;로 표시돼요.
-              </p>
             </div>
           )}
         </div>
@@ -337,9 +332,10 @@ function StudentEditForm({
           type="button"
           onClick={handleSave}
           disabled={isPending}
-          className="flex-1 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white active:scale-[0.98] disabled:opacity-60"
         >
-          저장
+          {isPending && <Spinner className="h-3.5 w-3.5" />}
+          {isPending ? "저장 중…" : "저장"}
         </button>
         <button
           type="button"
@@ -479,15 +475,7 @@ export function AttendanceSheet({
     if (!toast?.undoIds || toast.undoIds.length === 0 || isUndoing) return;
     const ids = toast.undoIds;
     setIsUndoing(true);
-    const groupIds = Array.from(
-      new Set([
-        groupId,
-        ...talentGroupStudents
-          .filter((g) => g.students.some((s) => allLogs.some((l) => ids.includes(l.id) && l.studentId === s.id)))
-          .map((g) => g.groupId),
-      ])
-    );
-    const result = await deleteTalentLogsBulk(ids, groupIds);
+    const result = await deleteTalentLogsBulk(ids);
     setIsUndoing(false);
     if (!result.ok) {
       setToast({ message: result.error ?? "되돌리지 못했어요." });
@@ -677,7 +665,9 @@ export function AttendanceSheet({
   }
 
   function handleRemoveStudent(studentId: string) {
-    if (!confirm("이 사람을 반에서 뺄까요?")) return;
+    const target = orderedStudents.find((s) => s.id === studentId);
+    const label = target ? formatStudentDisplayName(target.name) : "이 학생";
+    if (!confirm(`${label}을(를) 반 명단에서 제외할까요?\n(출석 기록은 보존돼요.)`)) return;
     startTransition(async () => {
       const result = await removeStudent(studentId, groupId);
       if (result.ok) {
@@ -899,7 +889,7 @@ export function AttendanceSheet({
                     onClick={() => handleRemoveStudent(student.id)}
                     className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97]"
                   >
-                    삭제
+                    제외
                   </button>
                 </div>
               </div>
@@ -939,7 +929,7 @@ export function AttendanceSheet({
             />
             <div>
               <p className="mb-1 text-[13px] font-medium text-gray-500">
-                학년 <span className="font-normal">(2027학년도 기준 DB 원본)</span>
+                학년 <span className="font-normal">(2027학년도 기준)</span>
               </p>
               <select
                 value={newGrade}
@@ -953,9 +943,6 @@ export function AttendanceSheet({
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[13px] text-gray-500">
-                저장되는 값은 2027학년도 기준 원본이에요. 화면에는 보고 있는 주일의 연도에 맞춰 보정해 보여요.
-              </p>
             </div>
             <div>
               <p className="mb-1 text-[13px] font-medium text-gray-500">생년월일 (선택)</p>
@@ -968,7 +955,7 @@ export function AttendanceSheet({
             </div>
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <p className="text-[13px] font-medium text-gray-500">첫 방문일 (시작일)</p>
+                <p className="text-[13px] font-medium text-gray-500">첫 방문일</p>
                 {newFirstVisit && (
                   <button
                     type="button"
@@ -987,8 +974,8 @@ export function AttendanceSheet({
               />
               <p className="mt-1 text-[13px] text-gray-500">
                 {groupId === "G" || groupId === "N"
-                  ? "방문·신규 반은 오늘 날짜가 자동으로 들어가요. 비워도 됩니다."
-                  : "비워 두어도 돼요. 넣으면 그 날짜 이후 주수부터 출석률에 들어가요."}
+                  ? "오늘 날짜가 기본으로 들어가요."
+                  : "넣으면 그 날짜 이후 주수로 출석률을 계산해요."}
               </p>
             </div>
             {showAddVisitType && (
@@ -1014,7 +1001,7 @@ export function AttendanceSheet({
                   })}
                 </div>
                 <p className="mt-1 text-[13px] text-gray-500">
-                  1회 체험·단기 방문은 평균 출석률에서 빠져요. 선택한 버튼을 다시 누르면 해제.
+                  다시 누르면 해제
                 </p>
                 {newVisitType === "short_term" && (
                   <div className="mt-2">
@@ -1036,9 +1023,6 @@ export function AttendanceSheet({
                       onChange={(e) => setNewVisitEnd(e.target.value)}
                       className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
                     />
-                    <p className="mt-1 text-[13px] text-gray-500">
-                      기본값: 첫 방문일 + 14일. 종료일이 지나면 &apos;기간 종료&apos;로 표시돼요.
-                    </p>
                   </div>
                 )}
               </div>
@@ -1067,9 +1051,10 @@ export function AttendanceSheet({
                 type="button"
                 onClick={handleAddStudent}
                 disabled={isPending}
-                className="flex-1 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gray-900 py-2.5 text-[14px] font-semibold text-white active:scale-[0.98] disabled:opacity-60"
               >
-                추가
+                {isPending && <Spinner className="h-3.5 w-3.5" />}
+                {isPending ? "추가 중…" : "추가"}
               </button>
               <button
                 type="button"
@@ -1114,8 +1099,9 @@ export function AttendanceSheet({
         type="button"
         onClick={handleSave}
         disabled={isPending}
-        className="mt-4 w-full rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
       >
+        {isPending && <Spinner />}
         {isPending ? "저장 중…" : "출석 저장"}
       </button>
 

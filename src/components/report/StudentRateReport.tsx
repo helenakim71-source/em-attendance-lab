@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { groupShortLabel, groupTeacherLabel, isRegularGroup } from "@/lib/groups";
 import {
   RATE_SORT_OPTIONS,
-  buildRateGroupSummary,
+  buildRateGroupOptions,
   buildRegularRateOverall,
   filterAndSortRateRows,
   filterForAverage,
@@ -16,12 +16,12 @@ import { isExcludedFromAverage } from "@/lib/visitors";
 import { FirstVisitCell, RateBadge, TableShell, Td, Th, TalentCell } from "./shared";
 
 /**
- * 담임별·출석률 탭 (기존 '담임별 정리' + '출석률' 통합).
+ * 학생별 탭.
  * 상단: 부서 전체 평균 카드 1장 (반별 출석률 비교 카드는 두지 않아요).
- * 아래: 학생별 출석률·달란트 표 (검색·반 필터·정렬).
+ * 아래: 학생별 출석률·달란트 표 (검색·반 필터·정렬). 반 필터 칩에는 %를 넣지 않아요.
  * G반(방문)·H반(Alumni)·N반(신규)은 전체 평균에서 제외하고 목록에서도 기본 숨김.
  */
-export function GroupRateReport({ data }: { data: ReportData }) {
+export function StudentRateReport({ data }: { data: ReportData }) {
   const [query, setQuery] = useState("");
   const [groupId, setGroupId] = useState("ALL");
   const [sort, setSort] = useState<RateSortKey>("rateDesc");
@@ -53,7 +53,7 @@ export function GroupRateReport({ data }: { data: ReportData }) {
 
   // 반 필터 칩: 정규 반 A~E는 항상(인원수·담임명만), 비정규 반은 '목록에 포함' 켰을 때만. 반별 출석률 %는 보여 주지 않아요.
   const groupOptions = useMemo(() => {
-    const base = buildRateGroupSummary(regularStudents).map((g) => ({
+    const base = buildRateGroupOptions(regularStudents).map((g) => ({
       value: g.groupId,
       label: `${g.short} · ${g.count}명${g.teacher ? ` · ${g.teacher}` : ""}`,
     }));
@@ -84,7 +84,7 @@ export function GroupRateReport({ data }: { data: ReportData }) {
   }
 
   const chipClass = (active: boolean) =>
-    `rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition-colors active:scale-[0.98] ${
+    `rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition-colors active:scale-[0.97] ${
       active
         ? "bg-honey-100 text-honey-700 ring-honey-300"
         : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50 hover:text-gray-900"
@@ -106,13 +106,8 @@ export function GroupRateReport({ data }: { data: ReportData }) {
         </p>
       </div>
 
-      <p className="rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-[13px] leading-relaxed text-gray-600">
-        출석률 = 출석 횟수 ÷ <b>첫 방문일 이후</b> 기록 주수. 첫 방문일이 없는 학생은{" "}
-        {data.year}년 기록 주수({data.weeks.length}주) 전체가 분모예요.
-        분모가 0주면 - 로 표시돼요. 부서 전체 평균은 <b>정규 반(A~E)</b>만 계산하고{" "}
-        <b>G반(방문)·H반(Alumni)</b>는 제외해요. <b>단기 방문·1회 체험</b> 학생은 평균에서
-        자동 제외되고, 목록에는 배지와 함께 보여요. 학년은 2027학년 기준 DB 값을{" "}
-        {data.year}년 기준으로 보정해 표시해요.
+      <p className="px-1.5 text-[13px] text-gray-500">
+        출석률 = 출석 ÷ 첫 방문일 이후 기록 주수 ({data.year}년 {data.weeks.length}주) · 부서 전체 평균은 정규 반 A~E 기준
       </p>
 
       {/* 평균 제외 토글 + 비정규 반 목록 포함 토글 */}
@@ -120,9 +115,9 @@ export function GroupRateReport({ data }: { data: ReportData }) {
         <label className="flex items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-3 text-[13px] border border-gray-200">
           <span className="font-medium text-gray-700">
             단기·1회 방문 평균 제외
-            <span className="ml-1 font-normal text-gray-500">
-              (정규 반 평균에서 빼기{excludedCount > 0 ? ` · ${excludedCount}명` : ""})
-            </span>
+            {excludedCount > 0 && (
+              <span className="ml-1 font-normal text-gray-500">({excludedCount}명)</span>
+            )}
           </span>
           <input
             type="checkbox"
@@ -135,7 +130,7 @@ export function GroupRateReport({ data }: { data: ReportData }) {
         <label className="flex items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-3 text-[13px] border border-gray-200">
           <span className="font-medium text-gray-700">
             G반(방문) · H반(Alumni) · N반(신규) 목록에 포함
-            <span className="ml-1 font-normal text-gray-500">(기본 숨김 · 평균에는 넣지 않아요)</span>
+            <span className="ml-1 font-normal text-gray-500">(기본 숨김)</span>
           </span>
           <input
             type="checkbox"
@@ -195,23 +190,16 @@ export function GroupRateReport({ data }: { data: ReportData }) {
             ))}
           </select>
         </div>
-        <p className="text-[13px] text-gray-500">
-          {listSource.length}명 중 {rows.length}명 표시
-        </p>
       </div>
 
-      <TableShell
-        title={`학생별 출석률 (${rows.length}명)`}
-        subtitle="반 → 담임 · 분모 = 첫 방문일 이후 기록 주수"
-      >
-        <table className="w-full min-w-[700px] text-left text-[13px]">
+      <TableShell title={`학생별 출석률 (${rows.length}명)`}>
+        <table className="w-full min-w-[560px] text-left text-[13px]">
           <thead className="bg-gray-50 text-[13px] text-gray-500">
             <tr>
               <Th>이름</Th>
+              <Th align="right">출석률</Th>
               <Th>반/담임</Th>
               <Th>학년</Th>
-              <Th align="right">출석률</Th>
-              <Th align="right">출석/분모</Th>
               <Th align="right">달란트</Th>
               <Th>첫 방문일</Th>
             </tr>
@@ -233,8 +221,6 @@ export function GroupRateReport({ data }: { data: ReportData }) {
                     </div>
                   )}
                 </Td>
-                <Td className="text-gray-600">{groupTeacherLabel(r.groupId, r.teacher)}</Td>
-                <Td className="text-gray-600">{r.gradeLabel || "-"}</Td>
                 <Td align="right">
                   <RateBadge
                     percentage={r.percentage}
@@ -242,14 +228,8 @@ export function GroupRateReport({ data }: { data: ReportData }) {
                     eligible={r.eligibleWeeks}
                   />
                 </Td>
-                <Td align="right" className="text-gray-500">
-                  {r.presentCount}/{r.eligibleWeeks}
-                  {r.excludedWeeks > 0 && (
-                    <span className="ml-1 text-[13px] text-gray-500">
-                      (그 전 {r.excludedWeeks}주 제외)
-                    </span>
-                  )}
-                </Td>
+                <Td className="text-gray-600">{groupTeacherLabel(r.groupId, r.teacher)}</Td>
+                <Td className="text-gray-600">{r.gradeLabel || "-"}</Td>
                 <Td align="right">
                   <TalentCell total={r.totalTalent} />
                 </Td>
@@ -260,7 +240,7 @@ export function GroupRateReport({ data }: { data: ReportData }) {
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-gray-500">
+                <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
                   조건에 맞는 학생이 없어요.
                 </td>
               </tr>

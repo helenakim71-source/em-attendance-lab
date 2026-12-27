@@ -45,13 +45,13 @@ function makeSheet(
   return ws;
 }
 
-/** 시트 1: 학년별 정리 */
+/** 시트 1: 학년별 */
 function buildGradeSheet(data: ReportData): XLSX.WorkSheet {
   const rows = sortByGrade(data.students.filter(isIncludedInAcademicReport));
   const summary = buildGradeSummary(data.students);
 
   const aoa: Cell[][] = [
-    [`EM 어린이부서 학년별 정리 (${data.year}년 · 1~6학년) — 데이터 기준일 ${data.generatedAt}`],
+    [`EM 어린이부서 학년별 (${data.year}년 · 1~6학년) — 데이터 기준일 ${data.generatedAt}`],
     [
       `총 ${rows.length}명 · 정규 A~E + 방문 G · 단기·1회 방문 제외 · Alumni·Teachers·New 반과 1~6학년 밖 제외 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 달란트 = 출석 달란트 + 추가 달란트`,
     ],
@@ -82,7 +82,7 @@ function buildGradeSheet(data: ReportData): XLSX.WorkSheet {
   ]);
 }
 
-/** 시트 2: 담임별·출석률 (정규 반 A~E만 · 반별 비교 없이 부서 전체 평균 + 학생별 명단) */
+/** 시트 2: 학생별 (정규 반 A~E만 · 반별 비교 없이 부서 전체 평균 + 학생별 명단) */
 function buildGroupRateSheet(data: ReportData): XLSX.WorkSheet {
   const regularStudents = data.students.filter((s) => isRegularGroup(s.groupId));
   // 부서 전체 평균은 단기 방문·1회 체험을 뺀 목록으로 계산 (화면 기본값과 동일)
@@ -97,7 +97,7 @@ function buildGroupRateSheet(data: ReportData): XLSX.WorkSheet {
   const today = data.generatedAt;
 
   const aoa: Cell[][] = [
-    [`EM 어린이부서 담임별·출석률 (${data.year}년 · 정규 반 A~E) — 데이터 기준일 ${data.generatedAt}`],
+    [`EM 어린이부서 학생별 출석률 (${data.year}년 · 정규 반 A~E) — 데이터 기준일 ${data.generatedAt}`],
     [
       `정규 반 A~E만 집계 · G반(방문)·H반(Alumni)·N반(신규) 제외 · 부서 전체 평균은 단기·1회 방문 제외 · 출석률 = 출석 ÷ 분모(첫 방문일 이후 기록 주수, ${data.year}년 기록 주수 ${data.weeks.length}주) · 분모 0주는 '-' · 달란트 = 출석 달란트 + 추가 달란트 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정 · 비고 = 방문 배지 + 메모`,
     ],
@@ -152,7 +152,7 @@ function buildGroupRateSheet(data: ReportData): XLSX.WorkSheet {
   );
 }
 
-/** 시트 3: 헌금 집계 */
+/** 시트 3: 헌금 */
 function buildOfferingSheet(data: ReportData): XLSX.WorkSheet {
   const offering = data.offering;
   const averages = offeringAverages(offering);
@@ -234,9 +234,9 @@ function buildOfferingSheet(data: ReportData): XLSX.WorkSheet {
 
 export function buildReportWorkbook(data: ReportData): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, buildGradeSheet(data), "학년별 정리");
-  XLSX.utils.book_append_sheet(wb, buildGroupRateSheet(data), "담임별·출석률");
-  XLSX.utils.book_append_sheet(wb, buildOfferingSheet(data), "헌금 집계");
+  XLSX.utils.book_append_sheet(wb, buildGradeSheet(data), "학년별");
+  XLSX.utils.book_append_sheet(wb, buildGroupRateSheet(data), "학생별");
+  XLSX.utils.book_append_sheet(wb, buildOfferingSheet(data), "헌금");
   return wb;
 }
 

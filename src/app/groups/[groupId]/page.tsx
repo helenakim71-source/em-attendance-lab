@@ -1,8 +1,8 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { AttendanceSheet } from "@/components/AttendanceSheet";
-import { BottomNav } from "@/components/BottomNav";
 import { SetupBanner } from "@/components/SetupBanner";
 import { WeekSelector } from "@/components/WeekSelector";
 import { getKstToday, getKstYear, getSundayDate, parseWeekParam } from "@/lib/dates";
@@ -22,6 +22,17 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { AttendanceStatus, TalentLog } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ groupId: string }>;
+}): Promise<Metadata> {
+  const { groupId } = await params;
+  const id = groupId.toUpperCase();
+  return { title: id === "TEACHER" ? "교사 출석" : `${id}반 출석` };
+}
+
 export default async function GroupPage({
   params,
   searchParams,
@@ -39,7 +50,6 @@ export default async function GroupPage({
       <div className="flex min-h-full flex-col bg-[#FDFCF9]">
         <AppHeader title={`Group ${groupId.toUpperCase()} 출석`} backHref="/" />
         <SetupBanner />
-        <BottomNav />
       </div>
     );
   }
@@ -132,7 +142,7 @@ export default async function GroupPage({
     <div className="flex min-h-full flex-col bg-[#FDFCF9]">
       <AppHeader
         title={`${group.name} 출석`}
-        subtitle={group.teacher ?? undefined}
+        subtitle={group.teacher ? `담임 · ${group.teacher}` : undefined}
         backHref="/"
       />
 
@@ -165,8 +175,6 @@ export default async function GroupPage({
           allTalentLogs={allTalentLogs}
         />
       </main>
-
-      <BottomNav />
     </div>
   );
 }
