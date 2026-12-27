@@ -4,7 +4,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { OfferingTable } from "@/components/OfferingTable";
 import { SetupBanner } from "@/components/SetupBanner";
 import { WeekSelector } from "@/components/WeekSelector";
-import { getKstToday, getKstYear, getSundayDate, parseYearParam } from "@/lib/dates";
+import { getKstToday, getKstYear, getSundayDate, parseWeekParam, parseYearParam } from "@/lib/dates";
 import {
   fetchAttendanceSummaryDetailForWeek,
   fetchAttendanceSummaryForWeek,
@@ -24,12 +24,13 @@ export default async function OfferingPage({
   searchParams: Promise<{ week?: string; year?: string }>;
 }) {
   const { week, year: yearParam } = await searchParams;
-  const weekDate = week ?? getSundayDate();
+  const weekDate = parseWeekParam(week, getSundayDate());
   const configured = isSupabaseConfigured();
   // KST 기준 현재 연도 (UTC 서버에서 1/1 00시 KST에 연도가 밀리지 않게)
   const currentYear = getKstYear();
-  // 하단 Attendance Stats 연도 — ?year=YYYY (없거나 이상하면 현재 연도)
-  const selectedYear = parseYearParam(yearParam, currentYear);
+  // 하단 Attendance Stats 연도 — ?year=YYYY (없거나 이상하면 보고 있는 주일의 연도, 예: 2027-01-03 → 2027)
+  const weekYear = Number(weekDate.slice(0, 4)) || currentYear;
+  const selectedYear = parseYearParam(yearParam, weekYear);
   const includeNextYear = getKstToday().slice(5, 7) === "12";
 
   if (!configured) {

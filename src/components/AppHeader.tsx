@@ -15,7 +15,7 @@ export function AppHeader({
         {backHref && (
           <Link
             href={backHref}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-honey-100 hover:text-honey-700"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 shadow-sm transition-all hover:border-honey-300 hover:bg-honey-100 hover:text-honey-700 active:scale-[0.96]"
             aria-label="뒤로 가기"
           >
             <svg

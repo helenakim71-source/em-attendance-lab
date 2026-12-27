@@ -4,7 +4,7 @@ import { useState } from "react";
 import { addTalentLog, deleteTalentLog } from "@/app/actions";
 import { formatMonthDay } from "@/lib/dates";
 import { formatStudentDisplayName } from "@/lib/display-name";
-import { gradeLabel } from "@/lib/grades";
+import { koreanGradeLabelForYear } from "@/lib/grades";
 import { isVisitorGroup } from "@/lib/groups";
 import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
 import { NewFriendChecklist } from "@/components/NewFriendChecklist";
@@ -63,6 +63,10 @@ export function StudentDetailSheet({
   const dateOutOfYear = /^\d{4}$/.test(dateYear) && dateYear !== String(year);
   const displayName = formatStudentDisplayName(student.name);
   const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
+  // 표시용으로만 보고 있는 주일의 연도(year) 기준 학년으로 보정 (DB students.grade 원본은 그대로)
+  const gradeText = student.grade
+    ? koreanGradeLabelForYear(student.grade, year) || student.grade
+    : "";
 
   async function handleSave() {
     const value = Number(amount);
@@ -107,7 +111,7 @@ export function StudentDetailSheet({
           type="button"
           onClick={() => handleDelete(log)}
           disabled={deletingId === log.id}
-          className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-rose-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+          className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97] disabled:opacity-40"
         >
           {deletingId === log.id ? "삭제 중…" : "삭제"}
         </button>
@@ -166,7 +170,7 @@ export function StudentDetailSheet({
               </p>
             )}
             <p className="mt-1 text-[14px] text-gray-500">
-              {[student.grade ? gradeLabel(student.grade) : null, student.firstVisitDate ? `첫 방문 ${student.firstVisitDate}` : null]
+              {[gradeText || null, student.firstVisitDate ? `첫 방문 ${student.firstVisitDate}` : null]
                 .filter(Boolean)
                 .join(" · ") || "학년 미기재"}
             </p>
@@ -174,7 +178,7 @@ export function StudentDetailSheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 shadow-sm transition-colors hover:bg-gray-100 active:scale-[0.96]"
             aria-label="닫기"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">

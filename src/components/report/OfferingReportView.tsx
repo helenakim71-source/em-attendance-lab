@@ -176,7 +176,7 @@ export function OfferingReportView({ data }: { data: ReportData }) {
             {offering.weeks.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-3 py-6 text-center text-gray-500">
-                  올해 헌금·출석 기록이 없어요.
+                  {data.year}년 헌금·출석 기록이 없어요.
                 </td>
               </tr>
             )}

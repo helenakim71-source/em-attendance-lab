@@ -1,15 +1,13 @@
 import * as XLSX from "xlsx";
 import { formatRate } from "./attendance";
-import { groupTeacherLabel, isRegularGroup } from "./groups";
+import { groupOrderIndex, groupTeacherLabel, isRegularGroup } from "./groups";
 import {
   buildGradeSummary,
-  buildRateGroupSummary,
   buildRegularRateOverall,
   filterForAverage,
   isIncludedInAcademicReport,
   offeringAverages,
   sortByGrade,
-  sortByRateDesc,
   type ReportData,
   type ReportStudentRow,
 } from "./report";
@@ -84,34 +82,33 @@ function buildGradeSheet(data: ReportData): XLSX.WorkSheet {
   ]);
 }
 
-/** 시트 2: 담임별·출석률 (정규 반 A~E만) */
+/** 시트 2: 담임별·출석률 (정규 반 A~E만 · 반별 비교 없이 부서 전체 평균 + 학생별 명단) */
 function buildGroupRateSheet(data: ReportData): XLSX.WorkSheet {
   const regularStudents = data.students.filter((s) => isRegularGroup(s.groupId));
-  // 정규 반 평균은 단기 방문·1회 체험을 뺀 목록으로 계산 (화면 기본값과 동일)
+  // 부서 전체 평균은 단기 방문·1회 체험을 뺀 목록으로 계산 (화면 기본값과 동일)
   const counted = filterForAverage(regularStudents);
-  const summary = buildRateGroupSummary(counted);
   const overall = buildRegularRateOverall(counted);
-  const rows = sortByRateDesc(regularStudents);
+  // 반별 평균 비교가 없는 담백한 명단 — 반 순서 → 이름 순
+  const rows = [...regularStudents].sort(
+    (a, b) =>
+      groupOrderIndex(a.groupId) - groupOrderIndex(b.groupId) ||
+      a.displayName.localeCompare(b.displayName, "ko")
+  );
   const today = data.generatedAt;
 
   const aoa: Cell[][] = [
     [`EM 어린이부서 담임별·출석률 (${data.year}년 · 정규 반 A~E) — 데이터 기준일 ${data.generatedAt}`],
     [
-      `정규 반 A~E만 집계 · G반(방문)·H반(Alumni)·N반(신규) 제외 · 정규 반 평균은 단기·1회 방문 제외 · 출석률 = 출석 ÷ 분모(첫 방문일 이후 기록 주수, ${data.year}년 기록 주수 ${data.weeks.length}주) · 분모 0주는 '-' · 달란트 = 출석 달란트 + 추가 달란트 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정 · 비고 = 방문 배지 + 메모`,
+      `정규 반 A~E만 집계 · G반(방문)·H반(Alumni)·N반(신규) 제외 · 부서 전체 평균은 단기·1회 방문 제외 · 출석률 = 출석 ÷ 분모(첫 방문일 이후 기록 주수, ${data.year}년 기록 주수 ${data.weeks.length}주) · 분모 0주는 '-' · 달란트 = 출석 달란트 + 추가 달란트 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정 · 비고 = 방문 배지 + 메모`,
     ],
     [],
-    ["1. 정규 반 평균 출석률 (A~E)"],
-    ["반/담임", "인원", "평균 출석률"],
-    ["전체 평균", overall.count, overall.avgPct === null ? "-" : `${overall.avgPct}%`],
-    ...summary.map((g) => [
-      g.teacher ? `${g.short} / ${g.teacher}` : g.short,
-      g.count,
-      g.avgPct === null ? "-" : `${g.avgPct}%`,
-    ]),
+    ["1. 부서 전체 평균"],
+    ["구분", "인원", "평균 출석률"],
+    ["부서 전체 평균", overall.count, overall.avgPct === null ? "-" : `${overall.avgPct}%`],
     [],
     ["2. 학생별 출석률 (정규 반 A~E)"],
     [
-      "순위",
+      "번호",
       "이름",
       "반/담임",
       "학년",

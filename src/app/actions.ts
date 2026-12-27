@@ -20,11 +20,13 @@ export async function saveAttendance(
   records: { studentId: string; status: AttendanceStatus }[]
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  const normalizedWeek = normalizeDateValue(weekDate);
+  if (!normalizedWeek) return { ok: false, error: "주일 날짜를 확인해 주세요." };
   const supabase = getSupabase();
   const memberType = groupId === "TEACHER" ? "teacher" : "student";
   const rows = records.map((r) => ({
     student_id: r.studentId,
-    week_date: weekDate,
+    week_date: normalizedWeek,
     status: r.status,
     group_id: groupId,
     member_type: memberType,
@@ -47,9 +49,11 @@ export async function saveOffering(
   note?: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  const normalizedWeek = normalizeDateValue(weekDate);
+  if (!normalizedWeek) return { ok: false, error: "주일 날짜를 확인해 주세요." };
   const supabase = getSupabase();
   const { error } = await supabase.from("offerings").upsert(
-    [{ week_date: weekDate, amount, note: note ?? null, updated_at: new Date().toISOString() }],
+    [{ week_date: normalizedWeek, amount, note: note ?? null, updated_at: new Date().toISOString() }],
     { onConflict: "week_date" }
   );
   if (error) return { ok: false, error: error.message };
@@ -386,7 +390,8 @@ export async function addTalentLog(
 ): Promise<{ ok: boolean; error?: string; log?: TalentLog }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   if (!studentId) return { ok: false, error: "학생을 찾을 수 없어요." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) {
+  const normalizedLogDate = normalizeDateValue(logDate);
+  if (!normalizedLogDate) {
     return { ok: false, error: "날짜를 확인해 주세요." };
   }
   const value = Math.trunc(Number(amount));
@@ -400,7 +405,7 @@ export async function addTalentLog(
     .insert([
       {
         student_id: studentId,
-        log_date: logDate,
+        log_date: normalizedLogDate,
         amount: value,
         reason: reason?.trim() ? reason.trim() : null,
       },
@@ -465,7 +470,8 @@ export async function addTalentLogsBulk(
 ): Promise<{ ok: boolean; error?: string; logs?: TalentLog[]; skippedCount?: number }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
   if (!entries || entries.length === 0) return { ok: false, error: "학생을 선택해 주세요." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) {
+  const normalizedLogDate = normalizeDateValue(logDate);
+  if (!normalizedLogDate) {
     return { ok: false, error: "날짜를 확인해 주세요." };
   }
   const value = Math.trunc(Number(amount));
@@ -482,7 +488,7 @@ export async function addTalentLogsBulk(
     .from("talent_logs")
     .select("student_id, reason")
     .in("student_id", uniqueIds)
-    .eq("log_date", logDate);
+    .eq("log_date", normalizedLogDate);
 
   if (existingError) {
     if (isMissingTableError(existingError, "talent_logs")) {
@@ -512,7 +518,7 @@ export async function addTalentLogsBulk(
 
   const rows = targets.map((e) => ({
     student_id: e.studentId,
-    log_date: logDate,
+    log_date: normalizedLogDate,
     amount: value,
     reason: cleanReason,
   }));
@@ -620,12 +626,13 @@ export async function saveSundayDuty(
   }
 ): Promise<{ ok: boolean; error?: string; duty?: SundayDuty }> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekDate)) {
+  const normalizedWeek = normalizeDateValue(weekDate);
+  if (!normalizedWeek) {
     return { ok: false, error: "주일 날짜를 확인해 주세요." };
   }
   const clean = (v?: string) => (v?.trim() ? v.trim() : null);
   const row = {
-    week_date: weekDate,
+    week_date: normalizedWeek,
     opening_prayer: clean(duty.openingPrayer),
     offering_prayer: clean(duty.offeringPrayer),
     updated_at: new Date().toISOString(),
@@ -645,7 +652,7 @@ export async function saveSundayDuty(
   return {
     ok: true,
     duty: {
-      weekDate,
+      weekDate: normalizedWeek,
       openingPrayer: row.opening_prayer,
       offeringPrayer: row.offering_prayer,
       praiseLead: null,

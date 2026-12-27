@@ -94,7 +94,7 @@ export function ManageGroupsForm({ groups }: { groups: Group[] }) {
               <button
                 type="button"
                 onClick={() => handleRemove(group.id)}
-                className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-gray-500 hover:bg-rose-50 hover:text-rose-600"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97]"
               >
                 삭제
               </button>

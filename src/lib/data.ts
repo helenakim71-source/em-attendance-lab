@@ -2,7 +2,7 @@ import { formatStudentDisplayName } from "./display-name";
 import { getGroupStyle } from "./group-styles";
 import { groupOrderIndex, groupShortLabel, isTeacherGroup } from "./groups";
 import { getSupabase, isSupabaseConfigured } from "./supabase/client";
-import { getKstToday } from "./dates";
+import { getKstToday, getKstYear } from "./dates";
 import { computeStudentStat, filterTalentLogsByYear, sumTalentLogs, averageRate } from "./attendance";
 import type { AttendanceDay, AttendanceDayStatus } from "./attendance";
 import { toVisitType } from "./visitors";
@@ -286,7 +286,8 @@ export async function fetchNotices(): Promise<Notice[]> {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = getSupabase();
-  const thisYear = new Date().getFullYear();
+  // 서버 UTC 기준 new Date().getFullYear()는 1/1 00~09시 KST에 작년이 돼서 KST 연도를 써요
+  const thisYear = getKstYear();
   const startDate = `${thisYear}-01-01`;
 
   const { data, error } = await supabase
@@ -502,22 +503,27 @@ export async function fetchMonthlyStats(): Promise<MonthlyStat[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
 
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth() - 11, 1);
-  const startStr = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-01`;
-  const endStr = `${today.getFullYear()}-12-31`;
+  // 서버(UTC)와 무관하게 KST 기준 연/월로 최근 12개월을 계산해요 (연말·연초 UTC 오차 방지)
+  const [todayYear, todayMonth] = getKstToday().split("-").map(Number);
+  const start = new Date(Date.UTC(todayYear, todayMonth - 1 - 11, 1));
+  const startStr = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const endStr = `${todayYear}-12-31`;
 
   const [records, { data: offerings, error: offError }] = await Promise.all([
     fetchAllAttendanceRows(startStr, endStr),
-    supabase.from("offerings").select("week_date, amount").gte("week_date", startStr),
+    supabase
+      .from("offerings")
+      .select("week_date, amount")
+      .gte("week_date", startStr)
+      .lte("week_date", endStr),
   ]);
 
   if (offError) throw offError;
 
   const months: string[] = [];
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    const d = new Date(Date.UTC(todayYear, todayMonth - 1 - i, 1));
+    months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   }
 
   // 주별 출석 인원, 월별 주차 목록

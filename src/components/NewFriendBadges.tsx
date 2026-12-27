@@ -67,7 +67,7 @@ export function NewFriendBadges({ summary }: { summary: NewFriendSummary }) {
                   </span>
                   <Link
                     href={`/groups/${item.groupId}`}
-                    className="shrink-0 text-[13px] font-semibold text-honey-700 underline underline-offset-2 hover:text-honey-600"
+                    className="shrink-0 rounded-lg border border-honey-300 bg-honey-100 px-2.5 py-1 text-[13px] font-semibold text-honey-700 shadow-sm transition-colors hover:bg-honey-200 active:scale-[0.97]"
                   >
                     반 열기
                   </Link>

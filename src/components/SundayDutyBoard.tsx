@@ -169,7 +169,7 @@ export function SundayDutyBoard({
                 <button
                   type="button"
                   onClick={() => startEdit(key)}
-                  className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-gray-600 transition-colors hover:bg-white/70 hover:text-gray-900"
+                  className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-gray-700 shadow-sm transition-colors hover:border-gray-400 hover:bg-gray-50 active:scale-[0.97]"
                 >
                   수정
                 </button>

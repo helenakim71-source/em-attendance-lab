@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useTransition } from "react";
 import { saveAttendance, addStudent, removeStudent, updateStudent, reorderStudents, moveStudent, deleteTalentLogsBulk } from "@/app/actions";
 import type { AttendanceStatus, Student, TalentLog, VisitType } from "@/lib/types";
-import { GRADE_OPTIONS, gradeLabel, normalizeGrade } from "@/lib/grades";
+import { GRADE_OPTIONS, koreanGradeLabelForYear, normalizeGrade } from "@/lib/grades";
 import { formatStudentDisplayName } from "@/lib/display-name";
 import { addDays } from "@/lib/dates";
 import { isRegularGroup, isVisitorGroup } from "@/lib/groups";
@@ -150,21 +150,29 @@ function StudentEditForm({
         placeholder="이름"
         className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
-      <select
-        value={grade}
-        onChange={(e) => setGrade(e.target.value)}
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
-      >
-        <option value="">학년 (선택)</option>
-        {grade && !GRADE_OPTIONS.some((o) => o.value === grade) && (
-          <option value={grade}>{grade}</option>
-        )}
-        {GRADE_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <div>
+        <p className="mb-1 text-[13px] font-medium text-gray-500">
+          학년 <span className="font-normal">(2027학년도 기준 DB 원본)</span>
+        </p>
+        <select
+          value={grade}
+          onChange={(e) => setGrade(e.target.value)}
+          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
+        >
+          <option value="">학년 (선택)</option>
+          {grade && !GRADE_OPTIONS.some((o) => o.value === grade) && (
+            <option value={grade}>{grade}</option>
+          )}
+          {GRADE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-[13px] text-gray-500">
+          저장되는 값은 2027학년도 기준 원본이에요. 화면에는 보고 있는 주일의 연도에 맞춰 보정해 보여요.
+        </p>
+      </div>
       <div>
         <p className="mb-1 text-[13px] font-medium text-gray-500">생년월일 (선택)</p>
         <input
@@ -181,7 +189,7 @@ function StudentEditForm({
             <button
               type="button"
               onClick={() => setFirstVisit("")}
-              className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
+              className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-[13px] font-medium text-gray-600 shadow-sm transition-colors hover:bg-gray-100 active:scale-[0.97]"
             >
               비우기
             </button>
@@ -231,7 +239,7 @@ function StudentEditForm({
                   <button
                     type="button"
                     onClick={() => setVisitEnd("")}
-                    className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-[13px] font-medium text-gray-600 shadow-sm transition-colors hover:bg-gray-100 active:scale-[0.97]"
                   >
                     비우기
                   </button>
@@ -759,6 +767,13 @@ export function AttendanceSheet({
             ? stat.presentCount + sumTalentLogs(yearLogsFor(student.id))
             : 0;
           const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
+          // 표시용으로만 보고 있는 주일의 연도(year) 기준 학년으로 보정 (DB students.grade 원본은 그대로)
+          // 교사 반은 grade 칸을 학년이 아닌 메모로 쓰므로 원문 그대로 보여줘요.
+          const gradeText = student.grade
+            ? isTeacherGroup
+              ? student.grade
+              : koreanGradeLabelForYear(student.grade, year) || student.grade
+            : "";
 
           return (
             <li
@@ -806,10 +821,10 @@ export function AttendanceSheet({
                       {student.note}
                     </p>
                   )}
-                  {(student.grade || student.dob) && (
+                  {(gradeText || student.dob) && (
                     <p className="mt-0.5 text-[13px] font-semibold text-gray-600">
-                      {student.grade && gradeLabel(student.grade)}
-                      {student.grade && student.dob && " · "}
+                      {gradeText}
+                      {gradeText && student.dob && " · "}
                       {student.dob}
                     </p>
                   )}
@@ -875,14 +890,14 @@ export function AttendanceSheet({
                   <button
                     type="button"
                     onClick={() => setEditingId(student.id)}
-                    className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                    className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-[13px] font-semibold text-gray-700 shadow-sm transition-colors hover:border-gray-400 hover:bg-gray-50 active:scale-[0.97]"
                   >
                     수정
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRemoveStudent(student.id)}
-                    className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-gray-500 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97]"
                   >
                     삭제
                   </button>
@@ -922,18 +937,26 @@ export function AttendanceSheet({
               placeholder="이름"
               className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
             />
-            <select
-              value={newGrade}
-              onChange={(e) => setNewGrade(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
-            >
-              <option value="">학년 (선택)</option>
-              {GRADE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <div>
+              <p className="mb-1 text-[13px] font-medium text-gray-500">
+                학년 <span className="font-normal">(2027학년도 기준 DB 원본)</span>
+              </p>
+              <select
+                value={newGrade}
+                onChange={(e) => setNewGrade(e.target.value)}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
+              >
+                <option value="">학년 (선택)</option>
+                {GRADE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[13px] text-gray-500">
+                저장되는 값은 2027학년도 기준 원본이에요. 화면에는 보고 있는 주일의 연도에 맞춰 보정해 보여요.
+              </p>
+            </div>
             <div>
               <p className="mb-1 text-[13px] font-medium text-gray-500">생년월일 (선택)</p>
               <input
@@ -950,7 +973,7 @@ export function AttendanceSheet({
                   <button
                     type="button"
                     onClick={() => setNewFirstVisit("")}
-                    className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-[13px] font-medium text-gray-600 shadow-sm transition-colors hover:bg-gray-100 active:scale-[0.97]"
                   >
                     비우기
                   </button>
@@ -1001,7 +1024,7 @@ export function AttendanceSheet({
                         <button
                           type="button"
                           onClick={() => setNewVisitEnd("")}
-                          className="text-[13px] font-medium text-gray-500 underline hover:text-gray-600"
+                          className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-[13px] font-medium text-gray-600 shadow-sm transition-colors hover:bg-gray-100 active:scale-[0.97]"
                         >
                           비우기
                         </button>

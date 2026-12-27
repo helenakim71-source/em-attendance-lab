@@ -5,7 +5,7 @@ import { AttendanceSheet } from "@/components/AttendanceSheet";
 import { BottomNav } from "@/components/BottomNav";
 import { SetupBanner } from "@/components/SetupBanner";
 import { WeekSelector } from "@/components/WeekSelector";
-import { getKstToday, getKstYear, getSundayDate } from "@/lib/dates";
+import { getKstToday, getKstYear, getSundayDate, parseWeekParam } from "@/lib/dates";
 import {
   fetchAttendanceForWeek,
   fetchAttendanceSummaryDetailForWeek,
@@ -31,7 +31,7 @@ export default async function GroupPage({
 }) {
   const { groupId } = await params;
   const { week } = await searchParams;
-  const weekDate = week ?? getSundayDate();
+  const weekDate = parseWeekParam(week, getSundayDate());
   const configured = isSupabaseConfigured();
 
   if (!configured) {

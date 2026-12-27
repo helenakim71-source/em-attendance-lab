@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { rateTextColor } from "@/lib/attendance";
-import { groupTeacherLabel, isRegularGroup } from "@/lib/groups";
+import { groupShortLabel, groupTeacherLabel, isRegularGroup } from "@/lib/groups";
 import {
   RATE_SORT_OPTIONS,
   buildRateGroupSummary,
@@ -13,15 +12,14 @@ import {
   type ReportData,
 } from "@/lib/report";
 import { VisitBadge } from "@/components/VisitBadge";
-import { getGroupStyle } from "@/lib/group-styles";
 import { isExcludedFromAverage } from "@/lib/visitors";
 import { FirstVisitCell, RateBadge, TableShell, Td, Th, TalentCell } from "./shared";
 
 /**
  * 담임별·출석률 탭 (기존 '담임별 정리' + '출석률' 통합).
- * 상단: 정규 반(A~E) 평균 요약 카드 (전체 평균 + A~E 5개 = 2줄×3칸).
+ * 상단: 부서 전체 평균 카드 1장 (반별 출석률 비교 카드는 두지 않아요).
  * 아래: 학생별 출석률·달란트 표 (검색·반 필터·정렬).
- * G반(방문)·H반(Alumni)·N반(신규)은 요약·전체 평균에서 제외하고 목록에서도 기본 숨김.
+ * G반(방문)·H반(Alumni)·N반(신규)은 전체 평균에서 제외하고 목록에서도 기본 숨김.
  */
 export function GroupRateReport({ data }: { data: ReportData }) {
   const [query, setQuery] = useState("");
@@ -45,7 +43,6 @@ export function GroupRateReport({ data }: { data: ReportData }) {
     () => (excludeVisitors ? filterForAverage(regularStudents) : regularStudents),
     [regularStudents, excludeVisitors]
   );
-  const summary = useMemo(() => buildRateGroupSummary(counted), [counted]);
   const overall = useMemo(() => buildRegularRateOverall(counted), [counted]);
 
   const listSource = includeNonRegular ? data.students : regularStudents;
@@ -54,16 +51,30 @@ export function GroupRateReport({ data }: { data: ReportData }) {
     [listSource, groupId, query, sort]
   );
 
+  // 반 필터 칩: 정규 반 A~E는 항상(인원수·담임명만), 비정규 반은 '목록에 포함' 켰을 때만. 반별 출석률 %는 보여 주지 않아요.
   const groupOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const options: { value: string; label: string }[] = [];
-    listSource.forEach((s) => {
-      if (seen.has(s.groupId)) return;
-      seen.add(s.groupId);
-      options.push({ value: s.groupId, label: s.groupShort });
+    const base = buildRateGroupSummary(regularStudents).map((g) => ({
+      value: g.groupId,
+      label: `${g.short} · ${g.count}명${g.teacher ? ` · ${g.teacher}` : ""}`,
+    }));
+    if (!includeNonRegular) return base;
+    const extraIds = Array.from(
+      new Set(
+        data.students
+          .filter((s) => !isRegularGroup(s.groupId))
+          .map((s) => s.groupId)
+      )
+    );
+    const extras = extraIds.map((gid) => {
+      const list = data.students.filter((s) => s.groupId === gid);
+      const teacher = list[0]?.teacher ?? null;
+      return {
+        value: gid,
+        label: `${groupShortLabel(gid)} · ${list.length}명${teacher ? ` · ${teacher}` : ""}`,
+      };
     });
-    return options;
-  }, [listSource]);
+    return [...base, ...extras];
+  }, [regularStudents, includeNonRegular, data.students]);
 
   function toggleNonRegular(checked: boolean) {
     setIncludeNonRegular(checked);
@@ -72,43 +83,33 @@ export function GroupRateReport({ data }: { data: ReportData }) {
     }
   }
 
+  const chipClass = (active: boolean) =>
+    `rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition-colors active:scale-[0.98] ${
+      active
+        ? "bg-honey-100 text-honey-700 ring-honey-300"
+        : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50 hover:text-gray-900"
+    }`;
+
   return (
     <div className="space-y-3">
-      {/* 정규 반(A~E) 평균 요약 카드 — 전체 평균 + A~E 5개 = 2줄×3칸 */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl border border-butter-200 bg-butter-100 p-3 text-center">
-          <p className="text-[13px] font-bold text-ink-soft">전체 평균</p>
-          <p className="mt-1 text-[19px] font-bold text-honey-700">
+      {/* 부서 전체 평균 카드 1장 — 반별 출석률 비교 카드는 두지 않아요 */}
+      <div className="rounded-2xl border border-butter-200 bg-butter-100 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[14px] font-bold text-ink-soft">부서 전체 평균</p>
+          <p className="text-[22px] font-bold text-honey-700">
             {overall.avgPct === null ? "-" : `${overall.avgPct}%`}
           </p>
-          <p className="text-[13px] text-ink-soft">
-            {overall.count}명
-            {excludedCount > 0 && excludeVisitors ? ` · 제외 ${excludedCount}` : ""}
-          </p>
         </div>
-        {summary.map((s) => {
-          const style = getGroupStyle(s.groupId);
-          return (
-            <div
-              key={s.groupId}
-              className={`rounded-2xl border p-3 text-center ${style.borderColor} ${style.bgColor}`}
-            >
-              <p className={`text-[13px] font-bold ${style.color}`}>{s.short}</p>
-              <p className={`mt-1 text-[19px] font-bold ${rateTextColor(s.avgPct)}`}>
-                {s.avgPct === null ? "-" : `${s.avgPct}%`}
-              </p>
-              <p className="truncate text-[13px] text-gray-600">
-                {s.count}명{s.teacher ? ` · ${s.teacher}` : ""}
-              </p>
-            </div>
-          );
-        })}
+        <p className="mt-1 text-[13px] text-ink-soft">
+          정규 반 A~E {overall.count}명 기준
+          {excludedCount > 0 && excludeVisitors ? ` · 단기·1회 방문 ${excludedCount}명 제외` : ""}
+        </p>
       </div>
 
       <p className="rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-[13px] leading-relaxed text-gray-600">
         출석률 = 출석 횟수 ÷ <b>첫 방문일 이후</b> 기록 주수. 첫 방문일이 없는 학생은{" "}
-        {data.generatedAt.slice(0, 4)}년 기록 주수({data.weeks.length}주) 전체가 분모예요.
-        분모가 0주면 - 로 표시돼요. 요약 카드·전체 평균은 <b>정규 반(A~E)</b>만 계산하고{" "}
+        {data.year}년 기록 주수({data.weeks.length}주) 전체가 분모예요.
+        분모가 0주면 - 로 표시돼요. 부서 전체 평균은 <b>정규 반(A~E)</b>만 계산하고{" "}
         <b>G반(방문)·H반(Alumni)</b>는 제외해요. <b>단기 방문·1회 체험</b> 학생은 평균에서
         자동 제외되고, 목록에는 배지와 함께 보여요. 학년은 2027학년 기준 DB 값을{" "}
         {data.year}년 기준으로 보정해 표시해요.
@@ -155,20 +156,32 @@ export function GroupRateReport({ data }: { data: ReportData }) {
           placeholder="이름으로 검색"
           className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-100"
         />
-        <div className="flex gap-2">
-          <select
-            value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-            className="flex-1 rounded-xl border border-gray-200 bg-white px-2.5 py-2.5 text-[13px] focus:border-gray-900 focus:outline-none"
-            aria-label="반 필터"
-          >
-            <option value="ALL">전체 반</option>
+        <div>
+          <p className="mb-1.5 text-[13px] font-semibold text-gray-600">반 선택</p>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="반 필터">
+            <button
+              type="button"
+              onClick={() => setGroupId("ALL")}
+              aria-pressed={groupId === "ALL"}
+              className={chipClass(groupId === "ALL")}
+            >
+              전체 · {listSource.length}명
+            </button>
             {groupOptions.map((g) => (
-              <option key={g.value} value={g.value}>
+              <button
+                key={g.value}
+                type="button"
+                onClick={() => setGroupId(g.value)}
+                aria-pressed={groupId === g.value}
+                className={chipClass(groupId === g.value)}
+              >
                 {g.label}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-[13px] font-semibold text-gray-600">정렬</span>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as RateSortKey)}

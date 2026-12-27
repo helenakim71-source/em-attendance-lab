@@ -106,10 +106,10 @@ function NoticeItem({
             <time className="text-[13px] text-gray-500">{formatDate(notice.date)}</time>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={onEdit} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+            <button type="button" onClick={onEdit} className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-[13px] font-semibold text-gray-700 shadow-sm transition-colors hover:bg-gray-50 hover:border-gray-400 active:scale-[0.97]">
               수정
             </button>
-            <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-gray-500 hover:bg-rose-50 hover:text-rose-600">
+            <button type="button" onClick={onDelete} className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97]">
               삭제
             </button>
           </div>
