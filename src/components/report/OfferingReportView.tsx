@@ -186,19 +186,19 @@ export function OfferingReportView({ data }: { data: ReportData }) {
               </Td>
               <Td className="font-bold text-stone-700">헌금 {offering.offeringWeekCount}주</Td>
               <Td align="right" className="font-semibold text-stone-600">
-                평균 {averages.studentAvg ?? "-"}
+                평균 {averages.studentAvg === null ? "-" : `${averages.studentAvg}명`}
               </Td>
               <Td align="right" className="text-stone-500">
                 —
               </Td>
               <Td align="right" className="font-semibold text-stone-600">
-                평균 {averages.teacherAvg ?? "-"}
+                평균 {averages.teacherAvg === null ? "-" : `${averages.teacherAvg}명`}
               </Td>
               <Td align="right" className="text-stone-500">
                 —
               </Td>
               <Td align="right" className="font-bold text-stone-800">
-                평균 {averages.totalAvg ?? "-"}
+                평균 {averages.totalAvg === null ? "-" : `${averages.totalAvg}명`}
               </Td>
               <Td align="right" className="font-bold text-stone-800">
                 {formatWon(offering.totalOffering)}
