@@ -597,8 +597,8 @@ async function fetchAllAttendanceRows(startDate: string, endDate: string): Promi
   const pageSize = 1000;
   const rows: AttendanceRow[] = [];
 
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await supabase
+  const pageQuery = (from: number) =>
+    supabase
       .from("attendance_records")
       .select("student_id, week_date, status, member_type")
       .gte("week_date", startDate)
@@ -606,6 +606,22 @@ async function fetchAllAttendanceRows(startDate: string, endDate: string): Promi
       .order("week_date")
       .order("student_id")
       .range(from, from + pageSize - 1);
+
+  // 1페이지와 (있을 수 있는) 2페이지를 동시에 요청해요. 1페이지가 1000건이 안 되면 2페이지는 버려요.
+  const [first, second] = await Promise.all([pageQuery(0), pageQuery(pageSize)]);
+  if (first.error) throw first.error;
+  const firstRows = (first.data ?? []) as AttendanceRow[];
+  rows.push(...firstRows);
+  if (firstRows.length < pageSize) return rows;
+
+  if (second.error) throw second.error;
+  const secondRows = (second.data ?? []) as AttendanceRow[];
+  rows.push(...secondRows);
+  if (secondRows.length < pageSize) return rows;
+
+  // 3페이지부터는 남은 게 있을 때만 순차 조회
+  for (let from = pageSize * 2; ; from += pageSize) {
+    const { data, error } = await pageQuery(from);
     if (error) throw error;
     rows.push(...((data ?? []) as AttendanceRow[]));
     if (!data || data.length < pageSize) break;
@@ -734,21 +750,29 @@ export async function fetchTalentLogs(
   const logs: TalentLog[] = [];
   const chunkSize = 40;
 
+  // 40명 단위로 나눠 조회하되, 청크는 서로 독립적이라 병렬로 보내요 (결과 순서는 Promise.all이 보장).
+  const chunks: string[][] = [];
   for (let i = 0; i < studentIds.length; i += chunkSize) {
-    const chunk = studentIds.slice(i, i + chunkSize);
-    let query = supabase
-      .from("talent_logs")
-      .select("id, student_id, log_date, amount, reason, created_at")
-      .in("student_id", chunk);
-    if (year !== undefined) {
-      query = query
-        .gte("log_date", `${year}-01-01`)
-        .lte("log_date", `${year}-12-31`);
-    }
-    const { data, error } = await query
-      .order("log_date", { ascending: false })
-      .order("created_at", { ascending: false });
+    chunks.push(studentIds.slice(i, i + chunkSize));
+  }
+  const results = await Promise.all(
+    chunks.map((chunk) => {
+      let query = supabase
+        .from("talent_logs")
+        .select("id, student_id, log_date, amount, reason, created_at")
+        .in("student_id", chunk);
+      if (year !== undefined) {
+        query = query
+          .gte("log_date", `${year}-01-01`)
+          .lte("log_date", `${year}-12-31`);
+      }
+      return query
+        .order("log_date", { ascending: false })
+        .order("created_at", { ascending: false });
+    })
+  );
 
+  for (const { data, error } of results) {
     if (error) {
       if (isMissingTableError(error, "talent_logs")) {
         return { logs: [], available: false };

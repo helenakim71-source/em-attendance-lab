@@ -16,7 +16,7 @@ import {
   fetchTalentLogs,
   fetchTalentGroupStudents,
 } from "@/lib/data";
-import { emptyAttendanceSummary, type WeeklyAttendanceSummaryDetail } from "@/lib/attendance-summary";
+import { emptyAttendanceSummary } from "@/lib/attendance-summary";
 import type { BulkTalentGroup } from "@/components/BulkTalentModal";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { AttendanceStatus, TalentLog } from "@/lib/types";
@@ -50,66 +50,82 @@ export default async function GroupPage({
   const year = Number(weekDate.slice(0, 4)) || getKstYear();
   const today = getKstToday();
 
-  const [group, students, allGroups] = await Promise.all([
-    fetchGroupById(groupId),
-    fetchStudentsByGroup(groupId),
-    fetchGroupIds(),
-  ]);
+  // 1단계: 서로 독립적인 조회(반 정보·반 학생·반 목록·주일 출석 요약·달란트 일괄 모달용 학생)를 한 번에 병렬 실행해요.
+  // 주일 요약·달란트 일괄 모달용 조회는 실패해도 화면이 죽지 않게 빈 값으로 대체해요(기존 try/catch 폴백 유지).
+  const summaryAndTalentGroups = Promise.all([
+    fetchAttendanceSummaryDetailForWeek(weekDate),
+    fetchTalentGroupStudents(),
+  ])
+    .then(([detail, groupsStudents]) => ({ detail, groupsStudents }))
+    .catch((e) => {
+      console.error("Failed to load weekly summary / bulk talent data", e);
+      return {
+        detail: emptyAttendanceSummary(weekDate),
+        groupsStudents: [] as BulkTalentGroup[],
+      };
+    });
+
+  const [group, students, allGroups, { detail: summaryDetail, groupsStudents: talentGroupStudents }] =
+    await Promise.all([
+      fetchGroupById(groupId),
+      fetchStudentsByGroup(groupId),
+      fetchGroupIds(),
+      summaryAndTalentGroups,
+    ]);
   if (!group) notFound();
-  const records = await fetchAttendanceForWeek(
-    weekDate,
-    students.map((s) => s.id)
+
+  const studentIds = students.map((s) => s.id);
+  const talentGroupIds = talentGroupStudents.flatMap((g) => g.students.map((s) => s.id));
+  // 연간 출석 통계·달란트는 TEACHER 반을 뺀 학생이 있을 때만 조회해요 (기존 조건 유지)
+  const includeCurrentTalent = groupId !== "TEACHER" && students.length > 0;
+  // 현재 반 학생 + 달란트 일괄 모달 대상(A~E · G) 학생 ID를 합집합으로 묶어 달란트 기록을 딱 1번만 조회해요.
+  const talentIds = Array.from(
+    new Set([...(includeCurrentTalent ? studentIds : []), ...talentGroupIds])
   );
+
+  // 2단계: 남은 조회(이번 주 출석 · 연간 출석 통계 · 달란트 기록)도 한 번에 병렬 실행해요.
+  // DB 마이그레이션 전이거나 조회가 실패해도 출석 체크 화면은 그대로 동작하게 비어 있는 값으로 대체
+  const yearlyAttendancePromise = includeCurrentTalent
+    ? fetchGroupYearAttendance(year, studentIds).catch((e) => {
+        console.error("Failed to load yearly attendance stats", e);
+        return null;
+      })
+    : Promise.resolve(null);
+  const talentPromise =
+    talentIds.length > 0
+      ? fetchTalentLogs(talentIds)
+      : Promise.resolve({ logs: [] as TalentLog[], available: true });
+
+  const [records, attendanceYear, talent] = await Promise.all([
+    fetchAttendanceForWeek(weekDate, studentIds),
+    yearlyAttendancePromise,
+    talentPromise,
+  ]);
 
   const initialRecords = Object.fromEntries(
     records.map((r) => [r.studentId, r.status])
   ) as Record<string, AttendanceStatus>;
 
   // 출석률(첫 방문일 이후 주수 기준) 계산용 원본 기록 + 달란트 기록
-  // DB 마이그레이션 전이거나 조회가 실패해도 출석 체크 화면은 그대로 동작하게 비어 있는 값으로 대체
   let weeks: string[] = [];
   let statusByStudent: Record<string, Record<string, AttendanceStatus>> = {};
   let talentLogs: TalentLog[] = [];
   let talentAvailable = true;
 
-  if (groupId !== "TEACHER" && students.length > 0) {
-    try {
-      const [attendanceYear, talent] = await Promise.all([
-        fetchGroupYearAttendance(
-          year,
-          students.map((s) => s.id)
-        ),
-        // 연도 구분 없이 전부 가져와 화면에서 year 기준으로 합산·분리해요 (이전 연도 내역 접어 보기용)
-        fetchTalentLogs(students.map((s) => s.id)),
-      ]);
-      weeks = attendanceYear.weeks;
-      statusByStudent = attendanceYear.statusByStudent;
-      talentLogs = talent.logs;
-      talentAvailable = talent.available;
-    } catch (e) {
-      console.error("Failed to load yearly attendance stats", e);
-    }
+  if (attendanceYear) {
+    const studentIdSet = new Set(studentIds);
+    weeks = attendanceYear.weeks;
+    statusByStudent = attendanceYear.statusByStudent;
+    // 합쳐서 1번만 가져온 달란트 기록에서 이 반 학생 것만 추출 (연도 구분 없이 전부 — 화면에서 year 기준으로 합산·분리)
+    talentLogs = talent.logs.filter((l) => studentIdSet.has(l.studentId));
+    talentAvailable = talent.available;
   }
 
-  // 주일 출석 요약(복사용) + 달란트 일괄 적립 모달용 (A~E 정규반 · G 방문반 학생 + 기존 달란트 기록)
-  let summaryDetail: WeeklyAttendanceSummaryDetail = emptyAttendanceSummary(weekDate);
-  let talentGroupStudents: BulkTalentGroup[] = [];
+  // 달란트 일괄 적립 모달용 (A~E 정규반 · G 방문반 학생 + 기존 달란트 기록)
   let allTalentLogs: TalentLog[] = [];
-
-  try {
-    const [detail, groupsStudents] = await Promise.all([
-      fetchAttendanceSummaryDetailForWeek(weekDate),
-      fetchTalentGroupStudents(),
-    ]);
-    summaryDetail = detail;
-    talentGroupStudents = groupsStudents;
-    if (groupsStudents.length > 0) {
-      const ids = groupsStudents.flatMap((g) => g.students.map((s) => s.id));
-      const bulkLogs = await fetchTalentLogs(ids);
-      allTalentLogs = bulkLogs.logs;
-    }
-  } catch (e) {
-    console.error("Failed to load weekly summary / bulk talent data", e);
+  if (talentGroupIds.length > 0) {
+    const talentGroupIdSet = new Set(talentGroupIds);
+    allTalentLogs = talent.logs.filter((l) => talentGroupIdSet.has(l.studentId));
   }
 
   return (
