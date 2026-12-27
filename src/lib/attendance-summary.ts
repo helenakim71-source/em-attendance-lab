@@ -32,16 +32,13 @@ export function emptyAttendanceSummary(weekDate: string): WeeklyAttendanceSummar
 
 /**
  * 복사용 한 줄 문구.
- * 예: `12/27 주일 출석 / 학생 44 (기등록 42 · 방문 2 | A11·B8·C6·D9·E8·G2) / 교사 10`
+ * 예: `12/27 주일 출석 / 학생 44 (기등록 42 · 방문 2) / 교사 10`
  */
 export function formatAttendanceSummaryText(detail: WeeklyAttendanceSummaryDetail): string {
   const [, month, day] = detail.weekDate.split("-");
   const mmdd = `${Number(month)}/${Number(day)}`;
   const studentTotal = detail.regularPresent + detail.visitorPresent;
-  const breakdown = detail.byGroup
-    .map((g) => `${g.groupId}${g.present}`)
-    .join("·");
-  return `${mmdd} 주일 출석 / 학생 ${studentTotal} (기등록 ${detail.regularPresent} · 방문 ${detail.visitorPresent} | ${breakdown}) / 교사 ${detail.teacherPresent}`;
+  return `${mmdd} 주일 출석 / 학생 ${studentTotal} (기등록 ${detail.regularPresent} · 방문 ${detail.visitorPresent}) / 교사 ${detail.teacherPresent}`;
 }
 
 /**

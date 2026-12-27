@@ -63,7 +63,6 @@ export default async function HomePage() {
   const totalTeachers = groups.find((g) => g.id === "TEACHER")?.studentCount ?? 0;
 
   const summaryStudentTotal = summaryDetail.regularPresent + summaryDetail.visitorPresent;
-  const summaryBreakdown = summaryDetail.byGroup.map((g) => `${g.groupId}${g.present}`).join("·");
   const summaryText = formatAttendanceSummaryText(summaryDetail);
 
   return (
@@ -110,7 +109,7 @@ export default async function HomePage() {
               </p>
               <p className="mt-0.5 break-keep text-[11px] leading-relaxed text-stone-500">
                 {summaryDetail.hasRecords
-                  ? `기등록 ${summaryDetail.regularPresent} · 방문 ${summaryDetail.visitorPresent} | ${summaryBreakdown}`
+                  ? `기등록 ${summaryDetail.regularPresent} · 방문 ${summaryDetail.visitorPresent}`
                   : "이 주일 출석 기록이 아직 없어요."}
               </p>
             </div>
