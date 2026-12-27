@@ -40,7 +40,10 @@ export default async function GroupPage({
     );
   }
 
-  const year = getKstYear();
+  // 연간 출석 통계·달란트의 기준 연도. 보고 있는 주일(week_date)의 연도로 맞춰요.
+  // 기본 주일은 가장 최근 주일이라 평소엔 KST 현재 연도이고, 1/1~1/2처럼 주일이 작년 12월이면
+  // 그 주일의 해(2026)로 맞춰 attendance_records와 talent_logs가 항상 같은 연도끼리 매칭되게 해요.
+  const year = Number(weekDate.slice(0, 4)) || getKstYear();
   const today = getKstToday();
 
   const [group, students, allGroups] = await Promise.all([
@@ -72,6 +75,7 @@ export default async function GroupPage({
           year,
           students.map((s) => s.id)
         ),
+        // 연도 구분 없이 전부 가져와 화면에서 year 기준으로 합산·분리해요 (이전 연도 내역 접어 보기용)
         fetchTalentLogs(students.map((s) => s.id)),
       ]);
       weeks = attendanceYear.weeks;

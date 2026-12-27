@@ -14,6 +14,7 @@ import {
 } from "@/lib/visitors";
 import {
   computeStudentStat,
+  filterTalentLogsByYear,
   rateTextColor,
   sumTalentLogs,
   type StudentStat,
@@ -413,6 +414,11 @@ export function AttendanceSheet({
       );
   }
 
+  /** 해당 연도 달란트만 (출석 달란트 = 해당 연도 presentCount 와 같은 연도로 합산) */
+  function yearLogsFor(studentId: string): TalentLog[] {
+    return filterTalentLogsByYear(logsFor(studentId), year);
+  }
+
   function handleLogAdded(log: TalentLog) {
     setTalentLogs((prev) => [log, ...prev]);
   }
@@ -506,16 +512,19 @@ export function AttendanceSheet({
       setMessage(result.ok ? "Saved!" : result.error ?? "Save failed");
       if (result.ok) {
         // 저장한 주의 출석을 연간 통계에 바로 반영 (이번 주가 올해 첫 기록이면 분모에도 추가)
-        setYearStatus((prev) => {
-          const next = { ...prev };
-          orderedStudents.forEach((s) => {
-            next[s.id] = { ...(next[s.id] ?? {}), [weekDate]: statuses[s.id] ?? DEFAULT_STATUS };
+        // 다른 연도의 주일이면 이번 연도 통계(year의 weeks)에는 넣지 않아요 — 기록 연도를 섞지 않기 위해
+        if (weekDate.startsWith(`${year}-`)) {
+          setYearStatus((prev) => {
+            const next = { ...prev };
+            orderedStudents.forEach((s) => {
+              next[s.id] = { ...(next[s.id] ?? {}), [weekDate]: statuses[s.id] ?? DEFAULT_STATUS };
+            });
+            return next;
           });
-          return next;
-        });
-        setWeekList((prev) =>
-          prev.includes(weekDate) ? prev : [...prev, weekDate].sort((a, b) => b.localeCompare(a))
-        );
+          setWeekList((prev) =>
+            prev.includes(weekDate) ? prev : [...prev, weekDate].sort((a, b) => b.localeCompare(a))
+          );
+        }
       }
     });
   }
@@ -661,7 +670,7 @@ export function AttendanceSheet({
 
           const stat = isTeacherGroup ? null : statFor(student);
           const totalTalent = stat
-            ? stat.presentCount + sumTalentLogs(logsFor(student.id))
+            ? stat.presentCount + sumTalentLogs(yearLogsFor(student.id))
             : 0;
           const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
 

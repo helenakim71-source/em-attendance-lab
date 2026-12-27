@@ -1,6 +1,5 @@
 import * as XLSX from "xlsx";
 import { formatRate } from "./attendance";
-import { getKstToday } from "./dates";
 import { groupTeacherLabel } from "./groups";
 import {
   buildAcademicGroupSummary,
@@ -55,7 +54,7 @@ function buildGradeSheet(data: ReportData): XLSX.WorkSheet {
   const summary = buildGradeSummary(data.students);
 
   const aoa: Cell[][] = [
-    [`EM 어린이부서 학년별 정리 (1~6학년) — 데이터 기준일 ${data.generatedAt}`],
+    [`EM 어린이부서 학년별 정리 (${data.year}년 · 1~6학년) — 데이터 기준일 ${data.generatedAt}`],
     [
       `총 ${rows.length}명 · 정규 A~E + 방문 G · 단기·1회 방문 제외 · Grade 7·Alumni·Teachers·New 제외 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 달란트 = 출석 달란트 + 추가 달란트`,
     ],
@@ -92,7 +91,7 @@ function buildGroupSheet(data: ReportData): XLSX.WorkSheet {
   const summary = buildAcademicGroupSummary(data.students);
 
   const aoa: Cell[][] = [
-    [`EM 어린이부서 담임별 정리 (1~6학년) — 데이터 기준일 ${data.generatedAt}`],
+    [`EM 어린이부서 담임별 정리 (${data.year}년 · 1~6학년) — 데이터 기준일 ${data.generatedAt}`],
     [
       `총 ${rows.length}명 · 반별(A~E + G 방문) → 학년 → 이름 순 · 단기·1회 방문 제외 · 출석률 = 첫 방문일 이후 기록 주수 기준`,
     ],
@@ -287,7 +286,7 @@ export async function downloadReportWorkbook(data: ReportData): Promise<void> {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `EM_어린이부서_리포트_${getKstToday()}.xlsx`;
+  anchor.download = `EM_어린이부서_리포트_${data.year}.xlsx`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

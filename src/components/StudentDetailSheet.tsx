@@ -9,6 +9,7 @@ import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
 import {
   QUICK_TALENT_AMOUNTS,
   TALENT_REASON_CHIPS,
+  filterTalentLogsByYear,
   formatRateWithCount,
   formatSignedAmount,
   rateTextColor,
@@ -47,9 +48,15 @@ export function StudentDetailSheet({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 출석 달란트(presentCount)는 year년 출석만 세므로 추가 달란트도 year년 로그만 합산해요.
+  const yearLogs = filterTalentLogsByYear(logs, year);
+  const pastLogs = logs.filter((log) => !log.logDate.startsWith(`${year}-`));
   const attendanceTalent = stat.presentCount;
-  const extraTalent = sumTalentLogs(logs);
+  const extraTalent = sumTalentLogs(yearLogs);
+  const pastExtraTalent = sumTalentLogs(pastLogs);
   const totalTalent = attendanceTalent + extraTalent;
+  const dateYear = date.slice(0, 4);
+  const dateOutOfYear = /^\d{4}$/.test(dateYear) && dateYear !== String(year);
   const displayName = formatStudentDisplayName(student.name);
   const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
 
@@ -74,6 +81,34 @@ export function StudentDetailSheet({
     onLogAdded(result.log);
     setAmount("");
     setReason("");
+  }
+
+  function renderLogRow(log: TalentLog) {
+    return (
+      <li key={log.id} className="flex items-center gap-2 px-3 py-2">
+        <span className="w-16 shrink-0 text-[11px] text-stone-400">
+          {log.logDate}
+        </span>
+        <span
+          className={`w-9 shrink-0 text-right text-sm font-bold ${
+            log.amount < 0 ? "text-rose-500" : "text-emerald-600"
+          }`}
+        >
+          {formatSignedAmount(log.amount)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs text-stone-600">
+          {log.reason || "사유 없음"}
+        </span>
+        <button
+          type="button"
+          onClick={() => handleDelete(log)}
+          disabled={deletingId === log.id}
+          className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+        >
+          {deletingId === log.id ? "삭제 중…" : "삭제"}
+        </button>
+      </li>
+    );
   }
 
   async function handleDelete(log: TalentLog) {
@@ -310,6 +345,11 @@ export function StudentDetailSheet({
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-100"
               />
+              {dateOutOfYear && (
+                <p className="mt-1 text-[11px] font-medium text-amber-700">
+                  선택한 날짜는 {dateYear}년이에요. {year}년 합계에는 들어가지 않고 이전 연도 내역에 쌓여요.
+                </p>
+              )}
             </div>
 
             {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
@@ -334,48 +374,38 @@ export function StudentDetailSheet({
           <p className="mt-2 text-xs font-medium text-rose-600">{error}</p>
         )}
 
-        {/* 추가 달란트 내역 */}
+        {/* 추가 달란트 내역 (해당 연도) */}
         <div className="mt-4">
           <p className="mb-1.5 text-xs font-semibold text-stone-600">
-            추가 달란트 내역 ({logs.length})
+            추가 달란트 내역 · {year}년 ({yearLogs.length})
           </p>
-          {logs.length === 0 ? (
+          {yearLogs.length === 0 ? (
             <p className="rounded-xl bg-stone-50 px-3 py-4 text-center text-xs text-stone-400">
-              아직 추가 달란트 기록이 없어요.
+              {year}년에는 추가 달란트 기록이 없어요.
             </p>
           ) : (
             <ul className="divide-y divide-stone-100 rounded-xl bg-white ring-1 ring-stone-200/60">
-              {logs.map((log) => (
-                <li key={log.id} className="flex items-center gap-2 px-3 py-2">
-                  <span className="w-16 shrink-0 text-[11px] text-stone-400">
-                    {log.logDate}
-                  </span>
-                  <span
-                    className={`w-9 shrink-0 text-right text-sm font-bold ${
-                      log.amount < 0 ? "text-rose-500" : "text-emerald-600"
-                    }`}
-                  >
-                    {formatSignedAmount(log.amount)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-stone-600">
-                    {log.reason || "사유 없음"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(log)}
-                    disabled={deletingId === log.id}
-                    className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-                  >
-                    {deletingId === log.id ? "삭제 중…" : "삭제"}
-                  </button>
-                </li>
-              ))}
+              {yearLogs.map(renderLogRow)}
             </ul>
           )}
           <p className="mt-2 text-[11px] text-stone-400">
-            총 달란트 = 출석 {attendanceTalent} + 추가 {formatSignedAmount(extraTalent)} ={" "}
+            {year}년 총 달란트 = 출석 {attendanceTalent} + 추가 {formatSignedAmount(extraTalent)} ={" "}
             {totalTalent}
           </p>
+
+          {pastLogs.length > 0 && (
+            <details className="mt-3 rounded-xl bg-stone-50 ring-1 ring-stone-200/60">
+              <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-stone-500">
+                이전 연도 내역 ({pastLogs.length}건 · 합계 {formatSignedAmount(pastExtraTalent)})
+              </summary>
+              <ul className="divide-y divide-stone-100 rounded-b-xl bg-white">
+                {pastLogs.map(renderLogRow)}
+              </ul>
+              <p className="px-3 py-2 text-[11px] text-stone-400">
+                이전 연도 기록은 {year}년 달란트 잔액에 포함되지 않아요.
+              </p>
+            </details>
+          )}
         </div>
       </div>
     </div>

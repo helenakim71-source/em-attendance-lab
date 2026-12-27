@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ReportData } from "@/lib/report";
+import { YearSwitcher } from "@/components/YearSwitcher";
 import { GradeReport } from "./GradeReport";
 import { GroupReport } from "./GroupReport";
 import { RateReport } from "./RateReport";
@@ -16,7 +17,15 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-export function ReportView({ data }: { data: ReportData }) {
+export function ReportView({
+  data,
+  years,
+  currentYear,
+}: {
+  data: ReportData;
+  years: number[];
+  currentYear: number;
+}) {
   const [tab, setTab] = useState<TabKey>("grade");
   const [busy, setBusy] = useState(false);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
@@ -38,6 +47,20 @@ export function ReportView({ data }: { data: ReportData }) {
 
   return (
     <div className="space-y-3">
+      {/* 연도 선택 칩 (2026 · 2027) — 출석률·달란트·헌금·엑셀 모두 이 연도 기준 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-stone-200/60">
+        <YearSwitcher
+          years={years}
+          selectedYear={data.year}
+          currentYear={currentYear}
+          basePath="/report"
+          ariaLabel="리포트 연도 선택"
+        />
+        <span className="ml-auto text-[11px] font-medium text-stone-400">
+          {data.year === currentYear ? `현재 연도 (${currentYear})` : `현재 연도는 ${currentYear}년`}
+        </span>
+      </div>
+
       {/* 상단: 리포트 소개 + 원클릭 엑셀 다운로드 */}
       <div className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 p-4 text-white shadow-lg shadow-amber-200/40">
         <p className="text-xs font-medium text-amber-100">

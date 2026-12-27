@@ -3,7 +3,7 @@ import { getGroupStyle } from "./group-styles";
 import { groupOrderIndex, groupShortLabel, isTeacherGroup } from "./groups";
 import { getSupabase, isSupabaseConfigured } from "./supabase/client";
 import { getKstToday } from "./dates";
-import { computeStudentStat, sumTalentLogs, averageRate } from "./attendance";
+import { computeStudentStat, filterTalentLogsByYear, sumTalentLogs, averageRate } from "./attendance";
 import type { AttendanceDay, AttendanceDayStatus } from "./attendance";
 import { toVisitType } from "./visitors";
 import {
@@ -550,10 +550,12 @@ export async function fetchGroupYearAttendance(
 
 /**
  * 학생별 달란트 기록 조회.
+ * year를 넘기면 그 해(log_date 1/1~12/31) 기록만 가져와요.
  * talent_logs 테이블이 아직 없으면(42P01/PGRST205) 빈 배열 + available:false 로 돌려요.
  */
 export async function fetchTalentLogs(
-  studentIds: string[]
+  studentIds: string[],
+  year?: number
 ): Promise<{ logs: TalentLog[]; available: boolean }> {
   if (!isSupabaseConfigured() || studentIds.length === 0) {
     return { logs: [], available: true };
@@ -564,10 +566,16 @@ export async function fetchTalentLogs(
 
   for (let i = 0; i < studentIds.length; i += chunkSize) {
     const chunk = studentIds.slice(i, i + chunkSize);
-    const { data, error } = await supabase
+    let query = supabase
       .from("talent_logs")
       .select("id, student_id, log_date, amount, reason, created_at")
-      .in("student_id", chunk)
+      .in("student_id", chunk);
+    if (year !== undefined) {
+      query = query
+        .gte("log_date", `${year}-01-01`)
+        .lte("log_date", `${year}-12-31`);
+    }
+    const { data, error } = await query
       .order("log_date", { ascending: false })
       .order("created_at", { ascending: false });
 
@@ -587,6 +595,43 @@ export async function fetchTalentLogs(
       (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
   );
   return { logs, available: true };
+}
+
+/**
+ * 리포트 연도 선택용 — attendance_records · offerings · talent_logs에 기록이 있는 연도 목록.
+ * 각 테이블의 가장 이른/늦은 날짜만 조회해 그 사이 연도를 채워요. 실패한 테이블(예: 표 없음)은 건너뜀.
+ */
+export async function fetchRecordedYears(): Promise<number[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = getSupabase();
+
+  const results = await Promise.all([
+    supabase.from("attendance_records").select("week_date").order("week_date", { ascending: true }).limit(1),
+    supabase.from("attendance_records").select("week_date").order("week_date", { ascending: false }).limit(1),
+    supabase.from("offerings").select("week_date").order("week_date", { ascending: true }).limit(1),
+    supabase.from("offerings").select("week_date").order("week_date", { ascending: false }).limit(1),
+    supabase.from("talent_logs").select("log_date").order("log_date", { ascending: true }).limit(1),
+    supabase.from("talent_logs").select("log_date").order("log_date", { ascending: false }).limit(1),
+  ]);
+
+  const dates: string[] = [];
+  results.forEach((res) => {
+    if (res.error) return;
+    const rows = (res.data ?? []) as unknown as Record<string, unknown>[];
+    rows.forEach((row) => {
+      const value = row.week_date ?? row.log_date;
+      if (typeof value === "string" && /^\d{4}-/.test(value)) dates.push(value);
+    });
+  });
+
+  if (dates.length === 0) return [];
+  const minYear = Math.min(...dates.map((d) => Number(d.slice(0, 4))));
+  const maxYear = Math.max(...dates.map((d) => Number(d.slice(0, 4))));
+  if (!Number.isFinite(minYear) || !Number.isFinite(maxYear) || maxYear < minYear) return [];
+
+  const years: number[] = [];
+  for (let y = minYear; y <= maxYear; y++) years.push(y);
+  return years;
 }
 
 export async function fetchYearlyAttendanceStats(
@@ -841,8 +886,10 @@ export async function fetchReportData(year: number): Promise<ReportData> {
   // 교사 반(TEACHER)은 학생 통계·달란트 대상에서 제외
   const studentDbRows = studentRows.filter((s) => !isTeacherGroup(s.group_id));
 
+  // 추가 달란트는 출석 달란트(presentCount)와 같은 연도(year) 로그만 사용 — 연도 전환 시 이전 연도 정산이 섞이지 않게
   const { logs, available: talentAvailable } = await fetchTalentLogs(
-    studentDbRows.map((s) => s.id)
+    studentDbRows.map((s) => s.id),
+    year
   );
   const talentByStudent: Record<string, TalentLog[]> = {};
   logs.forEach((log) => {
@@ -853,12 +900,12 @@ export async function fetchReportData(year: number): Promise<ReportData> {
   const students: ReportStudentRow[] = studentDbRows.map((s) => {
     const group = groupById.get(s.group_id);
     const stat = computeStudentStat(weeksDesc, statusMap[s.id], s.first_visit_date ?? null);
-    const studentLogs = [...(talentByStudent[s.id] ?? [])].sort(
+    const studentLogs = filterTalentLogsByYear(talentByStudent[s.id] ?? [], year).sort(
       (a, b) =>
         b.logDate.localeCompare(a.logDate) ||
         (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
     );
-    const extraTalent = sumTalentLogs(studentLogs);
+    const extraTalent = sumTalentLogs(studentLogs, year);
     const attendanceTalent = stat.presentCount;
     const gl = gradeValueAndLabel(s.grade ?? null);
     const history: AttendanceDay[] = stat.history.map((h) => ({

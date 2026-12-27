@@ -117,6 +117,23 @@ export interface ReportData {
 }
 
 /**
+ * 연도 선택 칩 후보: DB에 기록이 있는 연도 + 현재 연도 + 지금 보고 있는 연도.
+ * includeNextYear(12월 미리보기)면 내년도 함께 넣는다.
+ */
+export function buildYearOptions(
+  recordedYears: number[],
+  currentYear: number,
+  selectedYear?: number | null,
+  includeNextYear = false
+): number[] {
+  const set = new Set<number>(recordedYears);
+  set.add(currentYear);
+  if (selectedYear !== undefined && selectedYear !== null) set.add(selectedYear);
+  if (includeNextYear) set.add(currentYear + 1);
+  return Array.from(set).sort((a, b) => a - b);
+}
+
+/**
  * 학년별·담임별 정리 대상: A~E 정규반 + G 방문반의 1~6학년만.
  * 단, 1회 체험(one_time)·단기 방문(short_term) 학생은 정규 명단·평균 계산에서 자동 제외.
  */

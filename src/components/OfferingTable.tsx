@@ -7,15 +7,20 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import { saveOffering } from "@/app/actions";
+import { YearSwitcher } from "@/components/YearSwitcher";
 import { formatCurrency, getKstToday } from "@/lib/dates";
 import { getVisitBadge, isExcludedFromAverage } from "@/lib/visitors";
 
 function AttendanceStatSection({
   yearlyStats,
-  currentYear,
+  selectedYear,
+  years,
+  weekParam,
 }: {
   yearlyStats: GroupAttendanceStat[];
-  currentYear: number;
+  selectedYear: number;
+  years: number[];
+  weekParam?: string;
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [openStudents, setOpenStudents] = useState<Record<string, boolean>>({});
@@ -53,10 +58,20 @@ function AttendanceStatSection({
   return (
     <div className="rounded-xl bg-white shadow-sm ring-1 ring-stone-200/60">
       <div className="border-b border-stone-100 px-4 py-3">
-        <p className="text-sm font-semibold text-stone-700">
-          {currentYear} Attendance Stats
-        </p>
-        <p className="text-xs text-stone-400">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-stone-700">
+            {selectedYear} Attendance Stats
+          </p>
+          <YearSwitcher
+            compact
+            years={years}
+            selectedYear={selectedYear}
+            basePath="/offering"
+            preserve={weekParam ? { week: weekParam } : undefined}
+            ariaLabel="출석 통계 연도 선택"
+          />
+        </div>
+        <p className="mt-1 text-xs text-stone-400">
           출석률 높은 순 · 첫 방문일 이후 주수 기준 · 단기·1회 방문은 그룹 평균에서 제외 · 그룹/이름을 눌러 펼치기
         </p>
       </div>
@@ -226,7 +241,9 @@ export function OfferingTable({
   summary,
   monthlyStats,
   yearlyStats,
-  currentYear,
+  selectedYear,
+  years,
+  weekParam,
 }: {
   weekDate: string;
   initialAmount: number;
@@ -238,7 +255,9 @@ export function OfferingTable({
   };
   monthlyStats: MonthlyStat[];
   yearlyStats: GroupAttendanceStat[];
-  currentYear: number;
+  selectedYear: number;
+  years: number[];
+  weekParam?: string;
 }) {
   const [amount, setAmount] = useState(initialAmount);
   const [message, setMessage] = useState<string | null>(null);
@@ -326,7 +345,12 @@ export function OfferingTable({
         </ResponsiveContainer>
       </div>
 
-      <AttendanceStatSection yearlyStats={yearlyStats} currentYear={currentYear} />
+      <AttendanceStatSection
+        yearlyStats={yearlyStats}
+        selectedYear={selectedYear}
+        years={years}
+        weekParam={weekParam}
+      />
     </div>
   );
 }

@@ -4,13 +4,15 @@ import { BottomNav } from "@/components/BottomNav";
 import { OfferingTable } from "@/components/OfferingTable";
 import { SetupBanner } from "@/components/SetupBanner";
 import { WeekSelector } from "@/components/WeekSelector";
-import { getSundayDate } from "@/lib/dates";
+import { getKstToday, getKstYear, getSundayDate, parseYearParam } from "@/lib/dates";
 import {
   fetchAttendanceSummaryForWeek,
   fetchMonthlyStats,
   fetchOfferingForWeek,
+  fetchRecordedYears,
   fetchYearlyAttendanceStats,
 } from "@/lib/data";
+import { buildYearOptions } from "@/lib/report";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
@@ -18,12 +20,16 @@ export const dynamic = "force-dynamic";
 export default async function OfferingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{ week?: string; year?: string }>;
 }) {
-  const { week } = await searchParams;
+  const { week, year: yearParam } = await searchParams;
   const weekDate = week ?? getSundayDate();
   const configured = isSupabaseConfigured();
-  const currentYear = new Date().getFullYear();
+  // KST 기준 현재 연도 (UTC 서버에서 1/1 00시 KST에 연도가 밀리지 않게)
+  const currentYear = getKstYear();
+  // 하단 Attendance Stats 연도 — ?year=YYYY (없거나 이상하면 현재 연도)
+  const selectedYear = parseYearParam(yearParam, currentYear);
+  const includeNextYear = getKstToday().slice(5, 7) === "12";
 
   if (!configured) {
     return (
@@ -35,12 +41,14 @@ export default async function OfferingPage({
     );
   }
 
-  const [offering, summary, monthlyStats, yearlyStats] = await Promise.all([
+  const [offering, summary, monthlyStats, yearlyStats, recordedYears] = await Promise.all([
     fetchOfferingForWeek(weekDate),
     fetchAttendanceSummaryForWeek(weekDate),
     fetchMonthlyStats(),
-    fetchYearlyAttendanceStats(currentYear),
+    fetchYearlyAttendanceStats(selectedYear),
+    fetchRecordedYears(),
   ]);
+  const years = buildYearOptions(recordedYears, currentYear, selectedYear, includeNextYear);
 
   return (
     <div className="flex min-h-full flex-col bg-stone-50">
@@ -60,7 +68,9 @@ export default async function OfferingPage({
           summary={summary}
           monthlyStats={monthlyStats}
           yearlyStats={yearlyStats}
-          currentYear={currentYear}
+          selectedYear={selectedYear}
+          years={years}
+          weekParam={week}
         />
       </main>
       <BottomNav />

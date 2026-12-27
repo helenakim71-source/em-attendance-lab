@@ -103,8 +103,27 @@ export function formatSignedAmount(amount: number): string {
   return String(amount);
 }
 
-export function sumTalentLogs(logs: TalentLog[] | null | undefined): number {
-  return (logs ?? []).reduce((sum, log) => sum + log.amount, 0);
+/**
+ * 해당 연도(YYYY-) talent_logs만 추린다. log_date는 "YYYY-MM-DD".
+ * 출석 달란트(presentCount)는 해당 연도 출석만 세므로 추가 달란트도 같은 연도로 맞춰야 한다.
+ */
+export function filterTalentLogsByYear(
+  logs: TalentLog[] | null | undefined,
+  year: number
+): TalentLog[] {
+  const prefix = `${year}-`;
+  return (logs ?? []).filter(
+    (log) => typeof log.logDate === "string" && log.logDate.startsWith(prefix)
+  );
+}
+
+/**
+ * 추가 달란트 합계.
+ * year를 넘기면 그 연도(log_date.startsWith("YYYY-")) 로그만 합산한다.
+ */
+export function sumTalentLogs(logs: TalentLog[] | null | undefined, year?: number): number {
+  const target = year === undefined ? (logs ?? []) : filterTalentLogsByYear(logs, year);
+  return target.reduce((sum, log) => sum + log.amount, 0);
 }
 
 /** 달란트 빠른 부여 버튼 */

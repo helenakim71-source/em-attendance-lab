@@ -57,6 +57,17 @@ export function getKstYear(date = new Date()): number {
   return new Date(date.getTime() + KST_OFFSET_MS).getUTCFullYear();
 }
 
+/** "?year=2027" 쿼리 값을 연도로 검증한다. 4자리 숫자(2000~2100)가 아니면 fallback */
+export function parseYearParam(
+  value: string | string[] | undefined,
+  fallback: number
+): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw || !/^\d{4}$/.test(raw)) return fallback;
+  const year = Number(raw);
+  return year >= 2000 && year <= 2100 ? year : fallback;
+}
+
 /** "YYYY-MM-DD" 에 N일 더한 날짜 (예: addDays("2026-12-27", 14) → "2027-01-10") */
 export function addDays(dateStr: string, days: number): string {
   const d = new Date(`${dateStr}T12:00:00Z`);
