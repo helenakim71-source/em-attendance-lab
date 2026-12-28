@@ -96,9 +96,9 @@ export default async function HomePage() {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-3">
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-2">
         {/* 이번 주일 출석 요약 — 1탭 복사 (참관/OB/게스트 칸 제외, 학생/교사 수만) */}
-        <section className="mb-3 rounded-2xl border border-butter-200 bg-butter-100 p-4">
+        <section className="mb-2.5 rounded-2xl border border-butter-200 bg-butter-100 px-4 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-ink-soft">
@@ -126,18 +126,18 @@ export default async function HomePage() {
 
         {/* 새친구 체크리스트 배지 — 누르면 해당 목록 */}
         {configured && (
-          <div className="mb-3">
+          <div className="mb-2.5">
             <NewFriendBadges summary={newFriends} />
           </div>
         )}
 
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[16px] font-bold text-gray-900">반 목록</h2>
           <span className="text-[13px] font-medium text-gray-500">정규반 A~E · 방문·교사</span>
         </div>
 
         {groups.length > 0 ? (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="grid grid-cols-2 gap-2">
               {regularGroups.map((group) => (
                 <GroupCard
