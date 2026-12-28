@@ -63,13 +63,3 @@ export interface Notice {
   type: "event" | "announcement" | "holiday";
 }
 
-/** 주일 기도·찬양·액티비티 담당판 (sunday_duties 1행 = 주일 1개) */
-export interface SundayDuty {
-  weekDate: string;
-  openingPrayer: string | null;
-  offeringPrayer: string | null;
-  praiseLead: string | null;
-  praiseSong: string | null;
-  activityLead: string | null;
-  note: string | null;
-}

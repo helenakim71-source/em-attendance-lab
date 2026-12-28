@@ -36,7 +36,6 @@ import type {
   GroupId,
   Notice,
   Student,
-  SundayDuty,
   TalentLog,
   VisitType,
 } from "./types";
@@ -467,48 +466,6 @@ export async function fetchTalentGroupStudents(): Promise<
         .map((s) => ({ id: s.id, name: formatStudentDisplayName(s.name) })),
     }))
     .filter((g) => g.students.length > 0);
-}
-
-/** 주일 담당판 조회 — sunday_duties 테이블이 아직 없으면 available:false + 빈 값 */
-export async function fetchSundayDuties(
-  weekDates: string[]
-): Promise<{ duties: Record<string, SundayDuty>; available: boolean }> {
-  if (!isSupabaseConfigured() || weekDates.length === 0) return { duties: {}, available: true };
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from("sunday_duties")
-    .select(
-      "week_date, opening_prayer, offering_prayer, praise_lead, praise_song, activity_lead, note"
-    )
-    .in("week_date", weekDates);
-  if (error) {
-    if (isMissingTableError(error, "sunday_duties")) return { duties: {}, available: false };
-    console.error("fetchSundayDuties error", error);
-    return { duties: {}, available: false };
-  }
-
-  type DutyRow = {
-    week_date: string;
-    opening_prayer: string | null;
-    offering_prayer: string | null;
-    praise_lead: string | null;
-    praise_song: string | null;
-    activity_lead: string | null;
-    note: string | null;
-  };
-  const duties: Record<string, SundayDuty> = {};
-  ((data ?? []) as DutyRow[]).forEach((row) => {
-    duties[row.week_date] = {
-      weekDate: row.week_date,
-      openingPrayer: row.opening_prayer,
-      offeringPrayer: row.offering_prayer,
-      praiseLead: row.praise_lead,
-      praiseSong: row.praise_song,
-      activityLead: row.activity_lead,
-      note: row.note,
-    };
-  });
-  return { duties, available: true };
 }
 
 type AttendanceWeekStatusRow = { week_date: string; status: string };

@@ -10,7 +10,7 @@ import {
   type MarketSettlementPreview,
 } from "@/lib/manage-ops";
 import { toVisitType, normalizeDateValue } from "@/lib/visitors";
-import type { AttendanceStatus, SundayDuty, TalentLog, VisitType } from "@/lib/types";
+import type { AttendanceStatus, TalentLog, VisitType } from "@/lib/types";
 
 function revalidateStudentViews(groupId?: string) {
   if (groupId) revalidatePath(`/groups/${groupId}`);
@@ -608,53 +608,6 @@ export async function updateStudentBandInvited(
 
   // 밴드 초대일은 화면이 onChange로 로컬 상태에 바로 반영해요.
   return { ok: true, bandInvitedAt: normalized };
-}
-
-/** 주일 담당판 저장 (주일 1개 = 1행 upsert). 담당판은 오프닝 기도·헌금 기도 2개만 다루고,
- * 기존 praise_*·activity_lead·note 컬럼은 스키마 그대로 두며 건드리지 않는다. */
-export async function saveSundayDuty(
-  weekDate: string,
-  duty: {
-    openingPrayer?: string;
-    offeringPrayer?: string;
-  }
-): Promise<{ ok: boolean; error?: string; duty?: SundayDuty }> {
-  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
-  const normalizedWeek = normalizeDateValue(weekDate);
-  if (!normalizedWeek) {
-    return { ok: false, error: "주일 날짜를 확인해 주세요." };
-  }
-  const clean = (v?: string) => (v?.trim() ? v.trim() : null);
-  const row = {
-    week_date: normalizedWeek,
-    opening_prayer: clean(duty.openingPrayer),
-    offering_prayer: clean(duty.offeringPrayer),
-    updated_at: new Date().toISOString(),
-  };
-  const supabase = getSupabase();
-  const { error } = await supabase.from("sunday_duties").upsert([row], { onConflict: "week_date" });
-  if (error) {
-    if (isMissingTableError(error, "sunday_duties")) {
-      return {
-        ok: false,
-        error: "주일 담당판 테이블이 아직 없어요. Supabase SQL Editor에서 sunday_duties 테이블을 만들어 주세요.",
-      };
-    }
-    return { ok: false, error: error.message };
-  }
-  revalidatePath("/notice");
-  return {
-    ok: true,
-    duty: {
-      weekDate: normalizedWeek,
-      openingPrayer: row.opening_prayer,
-      offeringPrayer: row.offering_prayer,
-      praiseLead: null,
-      praiseSong: null,
-      activityLead: null,
-      note: null,
-    },
-  };
 }
 
 export async function reorderStudents(
