@@ -11,12 +11,15 @@ import {
   fetchAttendanceForWeek,
   fetchAttendanceSummaryDetailForWeek,
   fetchGroupById,
+  fetchGroupRosterForWeek,
   fetchStudentsByGroup,
   fetchGroupIds,
   fetchGroupYearAttendance,
   fetchTalentLogs,
   fetchTalentGroupStudents,
 } from "@/lib/data";
+import { usesYearEndRoster } from "@/lib/report";
+import { getTeacherForYear } from "@/lib/teachersByYear";
 import { emptyAttendanceSummary } from "@/lib/attendance-summary";
 import type { BulkTalentGroup } from "@/components/BulkTalentModal";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
@@ -81,6 +84,9 @@ async function GroupWeekView({
   // 그 주일의 해(2026)로 맞춰 attendance_records와 talent_logs가 항상 같은 연도끼리 매칭되게 해요.
   const year = Number(weekDate.slice(0, 4)) || getKstYear();
   const today = getKstToday();
+  // 과거 연도(기준 연도 2026 이하 또는 올해 이전) 주일은 그 주의 attendance_records.group_id 기준 반 편성으로 복원해요.
+  // (예: 2026-12-27 B반 = 그날 B반이었던 9명, H반 = 허서연·김라희 2명)
+  const snapshotRoster = usesYearEndRoster(year, getKstYear());
 
   // 1단계: 서로 독립적인 조회(반 정보·반 학생·반 목록·주일 출석 요약·달란트 일괄 모달용 학생)를 한 번에 병렬 실행해요.
   // 주일 요약·달란트 일괄 모달용 조회는 실패해도 화면이 죽지 않게 빈 값으로 대체해요(기존 try/catch 폴백 유지).
@@ -100,11 +106,15 @@ async function GroupWeekView({
   const [group, students, allGroups, { detail: summaryDetail, groupsStudents: talentGroupStudents }] =
     await Promise.all([
       fetchGroupById(groupId),
-      fetchStudentsByGroup(groupId),
+      snapshotRoster
+        ? fetchGroupRosterForWeek(groupId, weekDate)
+        : fetchStudentsByGroup(groupId),
       fetchGroupIds(),
       summaryAndTalentGroups,
     ]);
   if (!group) notFound();
+  // 담임 이름도 보고 있는 연도(year) 기준 — 2026 B반은 조영은 선생님
+  const teacherForYear = getTeacherForYear(year, groupId, group.teacher);
 
   const studentIds = students.map((s) => s.id);
   const talentGroupIds = talentGroupStudents.flatMap((g) => g.students.map((s) => s.id));
@@ -164,7 +174,7 @@ async function GroupWeekView({
     <div className="flex min-h-full flex-col bg-[#FDFCF9]">
       <AppHeader
         title={`${group.name} 출석`}
-        subtitle={group.teacher ? `담임 · ${group.teacher}` : undefined}
+        subtitle={teacherForYear ? `담임 · ${teacherForYear}` : undefined}
         backHref="/"
       />
 
@@ -184,6 +194,7 @@ async function GroupWeekView({
           groupId={groupId}
           weekDate={weekDate}
           students={students}
+          historicalRoster={snapshotRoster}
           initialRecords={initialRecords}
           allGroups={allGroups}
           year={year}

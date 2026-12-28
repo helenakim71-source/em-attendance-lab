@@ -90,7 +90,7 @@ export function ManageGroupsForm({
     if (count === 0) return;
     if (!confirm(
       `졸업반(H) 이동 대상 ${count}명을 Alumni 반으로 옮길까요?\n\n` +
-      "과거 출석·달란트 기록은 그대로 보존됩니다. 계속할까요?"
+      "계속할까요?"
     )) return;
 
     setGradBusy(true);
@@ -241,7 +241,7 @@ export function ManageGroupsForm({
           </span>
         </div>
         <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
-          모든 재학생의 학년을 한 단계씩 올려요 (K→1학년, 1학년→2학년 …). 새 학년도가 시작될 때 한 번만 사용하세요.
+          전체 재학생 학년을 한 단계씩 올려요.
         </p>
         {upgradeResult && (
           <p
@@ -266,7 +266,7 @@ export function ManageGroupsForm({
         {upgradeUnlocked && (
           <div className="mt-2 space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5">
             <p className="text-[13px] leading-relaxed text-rose-700">
-              정말 진행할 때만 누르세요. 재학생 전체 학년이 바뀌고 되돌릴 수 없어요. 확인 창이 두 번 뜹니다.
+              되돌릴 수 없어요. 확인 창이 두 번 뜹니다.
             </p>
             <button
               type="button"
@@ -290,8 +290,7 @@ export function ManageGroupsForm({
             </span>
           </div>
           <p className="mt-1 text-[13px] leading-relaxed text-gray-500">
-            정규 반 A~E 활성 학생 중 2027학년도 기준 7학년 이상을 졸업반(H, Alumni)으로 옮겨요.
-            과거 출석·달란트 기록은 그대로 보존돼요. <b className="font-semibold text-gray-600">마지막 주일 다음 월요일에 실행하는 걸 권장해요.</b>
+            정규반 7학년 이상을 졸업반(H)으로 옮겨요.
           </p>
 
           {graduationPreview.candidates.length === 0 ? (
@@ -321,7 +320,7 @@ export function ManageGroupsForm({
                   className="mt-0.5 h-4 w-4 shrink-0 accent-honey-600"
                 />
                 <span>
-                  위 {graduationPreview.candidates.length}명을 졸업반(H)으로 이동합니다 (과거 기록 보존)
+                  위 {graduationPreview.candidates.length}명을 졸업반(H)으로 이동합니다
                 </span>
               </label>
               <button
@@ -356,12 +355,7 @@ export function ManageGroupsForm({
           </span>
         </div>
         <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
-          정규반 A~E 활성 학생 중 잔여 달란트가 0보다 큰 학생에게{" "}
-          <b className="font-semibold text-gray-600">
-            &ldquo;{settlementPreview.reason}&rdquo;
-          </b>{" "}
-          로그를 넣어 잔액을 0으로 맞춰요. 출석·달란트 기록은 삭제하지 않고 그대로 보존돼요. G 방문·N 신규
-          반은 정산 대상에서 빠지고, 정규반으로 등록되면 그때부터 자동 반영돼요.
+          정규반(A~E) 잔액을 0으로 정산해요. 기록은 유지.
         </p>
         <button
           type="button"
@@ -476,10 +470,7 @@ export function ManageGroupsForm({
 
                 {settleTargets.length === 0 ? (
                   <p className="mt-3 rounded-xl bg-gray-50 px-3.5 py-4 text-center text-[14px] font-medium text-gray-500 ring-1 ring-gray-200">
-                    정산할 학생이 없어요 — 정규반 A~E 학생의 잔액이 0이에요.
-                    <span className="mt-1 block text-[13px] font-normal text-gray-400">
-                      G 방문·N 신규 반은 정산 대상에서 제외돼요.
-                    </span>
+                    정산할 학생이 없어요.
                   </p>
                 ) : (
                   <>
@@ -502,8 +493,7 @@ export function ManageGroupsForm({
                       ))}
                     </ul>
                     <p className="mt-2 text-[13px] leading-relaxed text-gray-500">
-                      기록 사유: &ldquo;{settlePreview.reason}&rdquo; · 잔액은 마이너스(-)로 기록되고
-                      기존 출석·달란트 이력은 그대로 남아요.
+                      기록 사유: &ldquo;{settlePreview.reason}&rdquo; · 잔액은 마이너스(-)로 기록돼요.
                     </p>
                     <label className="mt-3 flex items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-[13px] text-gray-600">
                       <input

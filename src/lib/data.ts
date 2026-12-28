@@ -246,6 +246,47 @@ export async function fetchStudentsByGroup(groupId: string): Promise<Student[]> 
   return (data as DbStudent[]).map(toStudent);
 }
 
+/**
+ * 과거 연도(기준 연도 이하) 반 출석 페이지용 학생 명단 — 현재 students.group_id 대신 그 시절 반 기준.
+ * 1) 그 주(weekDate) attendance_records의 group_id가 groupId인 활성 학생 (sort_order 순)
+ * 2) 그 주에 이 반 기록이 하나도 없으면, 그 해 attendance_records에서 학생별 마지막 기록의 group_id가 groupId인 활성 학생
+ * 활성 학생만 포함해 중복·테스트 행이 섞이지 않게 해요.
+ */
+export async function fetchGroupRosterForWeek(
+  groupId: string,
+  weekDate: string
+): Promise<Student[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = getSupabase();
+
+  const [studentsRes, weekRes] = await Promise.all([
+    supabase.from("students").select("*").eq("active", true).order("sort_order"),
+    supabase
+      .from("attendance_records")
+      .select("student_id")
+      .eq("week_date", weekDate)
+      .eq("group_id", groupId),
+  ]);
+  if (studentsRes.error) throw studentsRes.error;
+  if (weekRes.error) throw weekRes.error;
+
+  const activeStudents = ((studentsRes.data ?? []) as DbStudent[]).map(toStudent);
+  const weekIds = new Set(((weekRes.data ?? []) as { student_id: string }[]).map((r) => r.student_id));
+  if (weekIds.size > 0) {
+    return activeStudents.filter((s) => weekIds.has(s.id));
+  }
+
+  // 그 주에 이 반 기록이 없으면 그 해 마지막 출석 기록의 반(group_id) 기준
+  const year = weekDate.slice(0, 4);
+  const yearRecords = await fetchAllAttendanceRows(`${year}-01-01`, `${year}-12-31`);
+  const lastGroupByStudent: Record<string, string> = {};
+  for (const r of yearRecords) {
+    if (!r.group_id) continue;
+    lastGroupByStudent[r.student_id] = r.group_id;
+  }
+  return activeStudents.filter((s) => lastGroupByStudent[s.id] === groupId);
+}
+
 export async function fetchAttendanceForWeek(
   weekDate: string,
   studentIds: string[]

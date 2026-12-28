@@ -55,6 +55,7 @@ function StudentEditForm({
   allGroups,
   isPending,
   startTransition,
+  allowMove = true,
 }: {
   student: Student;
   groupId: string;
@@ -65,6 +66,7 @@ function StudentEditForm({
   allGroups: { id: string; name: string }[];
   isPending: boolean;
   startTransition: (fn: () => Promise<void>) => void;
+  allowMove?: boolean;
 }) {
   const [name, setName] = useState(student.name);
   const [grade, setGrade] = useState(normalizeGrade(student.grade) ?? student.grade ?? "");
@@ -273,7 +275,7 @@ function StudentEditForm({
         placeholder="010-0000-0000"
         className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[15px] focus:border-gray-900 focus:outline-none"
       />
-      {allGroups.filter((g) => g.id !== groupId).length > 0 && (
+      {allowMove && allGroups.filter((g) => g.id !== groupId).length > 0 && (
         <div className="rounded-lg border border-gray-200 p-2">
           <p className="mb-1.5 text-[13px] font-medium text-gray-500">그룹 이동</p>
           <div className="flex gap-2">
@@ -364,6 +366,7 @@ export function AttendanceSheet({
   summaryDetail,
   talentGroupStudents,
   allTalentLogs,
+  historicalRoster = false,
 }: {
   groupId: string;
   weekDate: string;
@@ -379,8 +382,11 @@ export function AttendanceSheet({
   summaryDetail: WeeklyAttendanceSummaryDetail;
   talentGroupStudents: BulkTalentGroup[];
   allTalentLogs: TalentLog[];
+  /** 과거 연도 스냅샷 반 편성 — 현재 students 반을 바꾸는 이동·제외·추가·순서 변경은 잠가요 */
+  historicalRoster?: boolean;
 }) {
   const isTeacherGroup = groupId === "TEACHER";
+  const rosterLocked = historicalRoster;
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(() =>
     Object.fromEntries(students.map((s) => [s.id, initialRecords[s.id] ?? DEFAULT_STATUS]))
   );
@@ -500,6 +506,7 @@ export function AttendanceSheet({
 
   // 드래그 (PC)
   function handleDragStart(index: number) {
+    if (rosterLocked) return;
     setDragIndex(index);
   }
 
@@ -527,6 +534,7 @@ export function AttendanceSheet({
   const [isDraggingTouch, setIsDraggingTouch] = useState(false);
 
   function handleTouchStart(e: React.TouchEvent, index: number) {
+    if (rosterLocked) return;
     longPressTimer.current = setTimeout(() => {
       touchDragIndex.current = index;
       setDragIndex(index);
@@ -720,8 +728,8 @@ export function AttendanceSheet({
         </div>
       </div>
 
-      {/* 달란트 여러 명 일괄 적립 — G/N 방문 반은 달란트 제외라 숨김 */}
-      {!isTeacherGroup && !isVisitorGroup(groupId) && talentAvailable && talentGroupStudents.length > 0 && (
+      {/* 달란트 여러 명 일괄 적립 — G/N 방문 반은 달란트 제외라 숨김 (과거 연도 스냅샷 보기에선 현재 반 기준 모달이라 숨김) */}
+      {!rosterLocked && !isTeacherGroup && !isVisitorGroup(groupId) && talentAvailable && talentGroupStudents.length > 0 && (
         <button
           type="button"
           onClick={() => setShowBulkModal(true)}
@@ -747,6 +755,7 @@ export function AttendanceSheet({
                   allGroups={allGroups}
                   isPending={isPending}
                   startTransition={startTransition}
+                  allowMove={!rosterLocked}
                 />
               </li>
             );
@@ -772,7 +781,7 @@ export function AttendanceSheet({
             <li
               key={student.id}
               data-student-index={index}
-              draggable
+              draggable={!rosterLocked}
               onDragStart={() => handleDragStart(index)}
               onDragOver={(e) => handleDragOver(e, index)}
               onDragEnd={handleDragEnd}
@@ -892,13 +901,15 @@ export function AttendanceSheet({
                   >
                     수정
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveStudent(student.id)}
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97]"
-                  >
-                    제외
-                  </button>
+                  {!rosterLocked && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveStudent(student.id)}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[13px] font-semibold text-rose-600 transition-colors hover:bg-rose-100 active:scale-[0.97]"
+                    >
+                      제외
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -924,7 +935,8 @@ export function AttendanceSheet({
         })}
       </ul>
 
-      {/* 추가 폼 */}
+      {/* 추가 폼 — 과거 연도 스냅샷 보기에선 현재 반에 학생을 추가하므로 숨김 */}
+      {!rosterLocked && (
       <div className="mt-3">
         {showAddForm ? (
           <div className="space-y-2 rounded-2xl bg-white p-4 border border-gray-200">
@@ -1083,6 +1095,13 @@ export function AttendanceSheet({
           </button>
         )}
       </div>
+      )}
+
+      {rosterLocked && orderedStudents.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-6 text-center text-[14px] text-gray-500">
+          이 주에는 이 반에 배정된 학생이 없어요.
+        </p>
+      )}
 
       {message && (
         <p className={`mt-3 text-center text-[14px] font-semibold ${message === "저장했어요" ? "text-emerald-600" : "text-rose-600"}`}>
@@ -1103,15 +1122,17 @@ export function AttendanceSheet({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleSave}
-        disabled={isPending}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
-      >
-        {isPending && <Spinner />}
-        {isPending ? "저장 중…" : "출석 저장"}
-      </button>
+      {orderedStudents.length > 0 && (
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={isPending}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gray-900 py-4 text-[16px] font-bold text-white transition-colors hover:bg-gray-800 active:scale-[0.99] disabled:opacity-60"
+        >
+          {isPending && <Spinner />}
+          {isPending ? "저장 중…" : "출석 저장"}
+        </button>
+      )}
 
       {/* 달란트 일괄 적립 토스트 + 되돌리기 */}
       {toast && (

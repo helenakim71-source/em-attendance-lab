@@ -285,7 +285,7 @@ export function RosterReport({ data }: { data: ReportData }) {
                     type="button"
                     onClick={() => setSheetStudentId(r.id)}
                     title="상세 보기 (메모·연락처)"
-                    className="flex w-full items-center justify-between gap-0.5 rounded-md text-left text-[14px] font-semibold text-gray-900 underline-offset-2 active:bg-honey-100 hover:underline"
+                    className="inline-flex max-w-full items-center gap-0.5 rounded-md text-left text-[14px] font-semibold text-gray-900 underline-offset-2 active:bg-honey-100 hover:underline"
                   >
                     <span className="min-w-0 truncate">{r.displayName}</span>
                     <svg
