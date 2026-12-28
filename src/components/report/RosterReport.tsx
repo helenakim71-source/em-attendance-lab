@@ -141,7 +141,7 @@ export function RosterReport({ data }: { data: ReportData }) {
       groupId: row.groupId as Student["groupId"],
       name: row.rawName,
       grade: row.gradeRaw,
-      dob: null,
+      dob: row.dob,
       contactInfo: row.contactInfo,
       firstVisitDate: row.firstVisitDate,
       visitType: row.visitType,
@@ -259,11 +259,12 @@ export function RosterReport({ data }: { data: ReportData }) {
           </p>
         </div>
         <table className="w-full table-fixed text-left text-[13px]">
+          {/* 390px 균형 비율: 이름 ~28% · 학년/반 ~20% · 출석률 ~32% · 달란트 ~20% */}
           <colgroup>
-            <col />
-            <col className="w-[56px]" />
-            <col className="w-[100px]" />
-            <col className="w-[58px]" />
+            <col className="w-[28%]" />
+            <col className="w-[20%]" />
+            <col className="w-[32%]" />
+            <col className="w-[20%]" />
           </colgroup>
           <thead className="bg-gray-50 text-[13px] text-gray-500">
             <tr>

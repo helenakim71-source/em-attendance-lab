@@ -34,6 +34,8 @@ export interface ReportStudentRow {
   /** 보고 있는 연도 기준 학년 이름: "2학년" / "Kinder" / "미취학" / "10학년 이상" / "" */
   gradeLabel: string;
   firstVisitDate: string | null;
+  /** 생년월일 (YYYY-MM-DD, 없으면 null) */
+  dob: string | null;
   /** 연락처 (상세 시트 표시용) */
   contactInfo: string | null;
   /** 방문 유형 (one_time · short_term · pending · null=정규) */
@@ -79,6 +81,8 @@ export interface OfferingWeekRow {
   totalPresent: number | null;
   /** 헌금 기록이 없는 주는 null */
   offering: number | null;
+  /** 헌금 메모 (없으면 null) */
+  note: string | null;
 }
 
 export interface OfferingSummary {

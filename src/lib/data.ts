@@ -96,6 +96,7 @@ type ActiveStudentRow = {
   group_id: string;
   name: string;
   grade: string | null;
+  dob: string | null;
   contact_info: string | null;
   first_visit_date: string | null;
   visit_type: VisitType | null;
@@ -663,7 +664,8 @@ async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
 
-  const baseCols = "id, group_id, name, grade, contact_info, sort_order";
+  const baseCols = "id, group_id, name, grade, dob, contact_info, sort_order";
+  const legacyCols = "id, group_id, name, grade, contact_info, sort_order";
   const withFirstVisit = `${baseCols}, first_visit_date`;
   const withVisitor = `${withFirstVisit}, visit_type, visit_end_date, note`;
   const withBand = `${withVisitor}, band_invited_at`;
@@ -673,6 +675,7 @@ async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
     group_id: string;
     name: string;
     grade: string | null;
+    dob?: string | null;
     contact_info?: string | null;
     first_visit_date?: string | null;
     visit_type?: string | null;
@@ -688,6 +691,7 @@ async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
       group_id: s.group_id,
       name: s.name,
       grade: s.grade,
+      dob: s.dob ?? null,
       contact_info: s.contact_info ?? null,
       first_visit_date: s.first_visit_date ?? null,
       visit_type: toVisitType(s.visit_type),
@@ -698,7 +702,7 @@ async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
     }));
 
   // 최신 컬럼부터 시도하고, 마이그레이션 전 컬럼 없음 오류면 한 단계씩 줄여 다시 조회
-  const columnAttempts = [withBand, withVisitor, withFirstVisit, baseCols];
+  const columnAttempts = [withBand, withVisitor, withFirstVisit, baseCols, legacyCols];
   let lastError: unknown = null;
 
   for (const cols of columnAttempts) {
@@ -714,6 +718,7 @@ async function fetchActiveStudentsSafe(): Promise<ActiveStudentRow[]> {
       isMissingColumnError(res.error, "band_invited_at") ||
       isVisitorColumnError(res.error) ||
       isMissingColumnError(res.error, "first_visit_date") ||
+      isMissingColumnError(res.error, "dob") ||
       isMissingColumnError(res.error, "contact_info");
     if (!missingOptional) throw res.error;
     lastError = res.error;
@@ -883,7 +888,7 @@ function emptyOfferingSummary(year: number): OfferingSummary {
 function buildOfferingSummary(
   year: number,
   records: AttendanceRow[],
-  offerings: { week_date: string; amount: number }[]
+  offerings: { week_date: string; amount: number; note?: string | null }[]
 ): OfferingSummary {
   const monthPrefix = String(year);
 
@@ -911,10 +916,12 @@ function buildOfferingSummary(
     }
   }
 
-  const offeringByWeek = new Map<string, number>();
+  const offeringByWeek = new Map<string, { amount: number; note: string | null }>();
   for (const o of offerings) {
     if (!o.week_date.startsWith(monthPrefix)) continue;
-    offeringByWeek.set(o.week_date, (offeringByWeek.get(o.week_date) ?? 0) + o.amount);
+    const prev = offeringByWeek.get(o.week_date);
+    const note = o.note?.trim() ? o.note.trim() : (prev?.note ?? null);
+    offeringByWeek.set(o.week_date, { amount: (prev?.amount ?? 0) + o.amount, note });
   }
 
   // 기록이 있는 주일 사이의 빈 주일(기록 자체가 없는 주)도 빠지지 않도록 일요일 간격을 채워요.
@@ -933,7 +940,8 @@ function buildOfferingSummary(
       teacherPresent: agg ? agg.teacherPresent : null,
       teacherTotal: agg ? agg.teacherTotal : null,
       totalPresent: agg ? agg.studentPresent + agg.teacherPresent : null,
-      offering: offeringByWeek.has(date) ? (offeringByWeek.get(date) as number) : null,
+      offering: offeringByWeek.get(date)?.amount ?? null,
+      note: offeringByWeek.get(date)?.note ?? null,
     };
   });
 
@@ -1026,7 +1034,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     fetchAllAttendanceRows(start, end),
     supabase
       .from("offerings")
-      .select("week_date, amount")
+      .select("week_date, amount, note")
       .gte("week_date", start)
       .lte("week_date", end)
       .order("week_date"),
@@ -1136,6 +1144,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       gradeNumber: gl.gradeNumber,
       gradeLabel: gl.gradeLabel,
       firstVisitDate: s.first_visit_date ?? null,
+      dob: s.dob ?? null,
       contactInfo: s.contact_info ?? null,
       visitType: s.visit_type,
       visitEndDate: s.visit_end_date,
@@ -1163,10 +1172,13 @@ export async function fetchReportData(year: number): Promise<ReportData> {
   const offering = buildOfferingSummary(
     year,
     records,
-    ((offeringsRes.data ?? []) as { week_date: string; amount: number }[]).map((o) => ({
-      week_date: o.week_date,
-      amount: o.amount,
-    }))
+    ((offeringsRes.data ?? []) as { week_date: string; amount: number; note?: string | null }[]).map(
+      (o) => ({
+        week_date: o.week_date,
+        amount: o.amount,
+        note: o.note ?? null,
+      })
+    )
   );
 
   // 새친구(G 방문·N 신규) 체크리스트 — 연락처 없음 / 밴드 미초대
