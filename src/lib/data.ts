@@ -1003,7 +1003,7 @@ function buildOfferingSummary(
 /**
  * /report 2탭(명단·헌금) + 엑셀 다운로드용 전체 데이터.
  * - students: 정규 반 A~E 활성 학생만 (통계·비율·명단·반별/학년별 요약·출석률 분모의 기준)
- * - visitorStudents: G(방문)·N(신규) 활성 학생 — 통계·비율·달란트에서 제외하고 엑셀 '방문·단기 참고' 시트에만 사용
+ * - visitorStudents: G(방문)·N(신규) 활성 학생 — 통계·비율·달란트에서 제외하고 엑셀 '명단' 시트에 방문(구분=방문) 행으로만 포함
  * - H(Alumni)는 리포트 통계·명단에서 제외
  * - 연도별 타임머신: 과거 연도(또는 기준 연도 2026)는 그 해 attendance_records의 학생별 마지막 정규반(A~E)
  *   group_id를 그 해의 소속 반으로 집계하고, 2027년 이후는 현재 students.group_id를 사용해요.

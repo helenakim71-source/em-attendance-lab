@@ -112,7 +112,7 @@ export interface ReportData {
   talentAvailable: boolean;
   /** 정규 반 A~E 활성 학생만 (통계·비율·명단 기준) */
   students: ReportStudentRow[];
-  /** G(방문)·N(신규) 활성 학생 — 통계·비율에서 제외, 엑셀 '방문·단기 참고' 시트용 */
+  /** G(방문)·N(신규) 활성 학생 — 통계·비율에서 제외, 엑셀 '명단' 시트의 방문(구분=방문) 행용 */
   visitorStudents: ReportStudentRow[];
   /** 정규 반 담임 이름 — 보고 있는 연도(year) 기준(teachersByYear 우선, 없으면 라이브 groups.teacher) */
   groupTeachers: Record<string, string | null>;
@@ -353,7 +353,7 @@ export function filterRosterRows(
   return sortReportRows(filtered, options.sort ?? "name");
 }
 
-/** 출석률 높은 순 정렬 (엑셀 '학생별 출석률' 시트용) */
+/** 출석률 높은 순 정렬 */
 export function sortByRateDesc(students: ReportStudentRow[]): ReportStudentRow[] {
   return sortReportRows(students, "rateDesc");
 }

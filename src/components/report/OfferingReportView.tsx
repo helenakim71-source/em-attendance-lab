@@ -186,7 +186,7 @@ export function OfferingReportView({ data }: { data: ReportData }) {
       </TableShell>
 
       <p className="px-1.5 text-[13px] leading-relaxed text-gray-500">
-        ※ 기록 없는 달은 &apos;기록 없음&apos;(0원 아님, 월평균 제외) · 주일별 출석·정원 전체는 엑셀에 포함
+        ※ 기록 없는 달은 &apos;기록 없음&apos;(0원 아님, 월평균 제외) · 엑셀에는 명단(정규 A~E·방문 G)·헌금 2개 시트가 담겨요
       </p>
     </div>
   );
