@@ -48,9 +48,11 @@ function makeSheet(
 /**
  * 시트 1: 반별 요약 — 정규 반 A~E만 (G 방문·H Alumni·N 신규 제외).
  * A~E반 담임·인원·평균 출석률·달란트 합계 + 반별 명단.
+ * 해당 연도 인원이 0명인 반(예: 2027년 B반)은 자동 숨김.
  */
 function buildGroupSummarySheet(data: ReportData): XLSX.WorkSheet {
-  const summary = buildGroupSummary(data.students, data.groupTeachers);
+  const allSummary = buildGroupSummary(data.students, data.groupTeachers, data.year);
+  const summary = allSummary.filter((g) => g.count > 0);
   const overall = buildRegularRateOverall(data.students);
   const regularStudents = data.students.filter((s) => isRegularGroup(s.groupId));
   const roster = [...regularStudents].sort(
@@ -59,10 +61,12 @@ function buildGroupSummarySheet(data: ReportData): XLSX.WorkSheet {
       a.displayName.localeCompare(b.displayName, "ko")
   );
 
+  const rosterSectionRow = 7 + summary.length;
+
   const aoa: Cell[][] = [
     [`EM 어린이부서 반별 요약 (${data.year}년 · 정규 반 A~E) — 데이터 기준일 ${data.generatedAt}`],
     [
-      `정규 반 A~E만 집계 · G반(방문)·H반(Alumni)·N반(신규) 제외 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 단기·1회 방문은 평균 제외 · 달란트 = 출석 달란트 + 추가 달란트 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정`,
+      `정규 반 A~E만 집계 · 0명인 반은 자동 숨김 · G반(방문)·H반(Alumni)·N반(신규) 제외 · ${data.year}년 반 편성은 ${data.rosterBasis === "snapshot" ? "그 해 마지막 출석 기록(group_id)" : "현재 students.group_id"} 기준 · 담임은 연도별 담임 기록(중도 변경 포함) 우선, 없으면 현재 담임 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 단기·1회 방문은 평균 제외 · 달란트 = 출석 달란트 + 추가 달란트 · 학년은 2027 기준 DB 값을 ${data.year}년 기준으로 보정`,
     ],
     [],
     ["1. 반별 요약"],
@@ -101,7 +105,7 @@ function buildGroupSummarySheet(data: ReportData): XLSX.WorkSheet {
       { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
       { s: { r: 3, c: 0 }, e: { r: 3, c: 5 } },
-      { s: { r: 12, c: 0 }, e: { r: 12, c: 5 } },
+      { s: { r: rosterSectionRow, c: 0 }, e: { r: rosterSectionRow, c: 5 } },
     ],
     true
   );
@@ -308,7 +312,7 @@ function buildVisitorSheet(data: ReportData): XLSX.WorkSheet {
   const aoa: Cell[][] = [
     [`EM 어린이부서 방문·단기 참고 명단 (${data.year}년) — 데이터 기준일 ${data.generatedAt}`],
     [
-      `G반(방문)·N반(신규) 활성 학생 ${rows.length}명 · 통계·비율·부서 평균·반별/학년별 요약에서 제외(참고용) · Alumni(H) 제외 · 출석률 = 첫 방문일 이후 기록 주수 기준 · 달란트 = 출석 달란트 + 추가 달란트`,
+      `G반(방문)·N반(신규) 활성 학생 ${rows.length}명 · 통계·비율·부서 평균·반별/학년별 요약에서 제외(참고용) · Alumni(H) 제외 · G·N 학생은 달란트 카운팅·플리마켓 정산에서도 제외(정규반 등록 시 첫 방문일 이후 출석이 자동 반영) · 출석률 = 첫 방문일 이후 기록 주수 기준`,
     ],
     [],
     ["번호", "이름", "반", "학년", "방문 유형", "첫 방문일", "출석", "출석률", "분모(주)", "달란트", "비고"],

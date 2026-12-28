@@ -1,6 +1,13 @@
 import { formatStudentDisplayName } from "./display-name";
 import { getGroupStyle } from "./group-styles";
-import { groupOrderIndex, groupShortLabel, isRegularGroup, isTeacherGroup } from "./groups";
+import {
+  groupOrderIndex,
+  groupShortLabel,
+  isRegularGroup,
+  isTeacherGroup,
+  isVisitorGroup,
+} from "./groups";
+import { getTeacherForYear } from "./teachersByYear";
 import { getSupabase, isSupabaseConfigured } from "./supabase/client";
 import { getKstToday, getKstYear } from "./dates";
 import { computeStudentStat, filterTalentLogsByYear, sumTalentLogs } from "./attendance";
@@ -8,6 +15,7 @@ import type { AttendanceDay, AttendanceDayStatus } from "./attendance";
 import { toVisitType } from "./visitors";
 import {
   gradeValueAndLabel,
+  usesYearEndRoster,
   type NewFriendItem,
   type NewFriendSummary,
   type OfferingMonthRow,
@@ -402,13 +410,13 @@ export async function fetchNewFriendChecklist(): Promise<NewFriendSummary> {
   };
 }
 
-/** 달란트 일괄 적립 모달용: A~E 정규반 + G 방문반 활성 학생 명단 (반 순서대로) */
+/** 달란트 일괄 적립 모달용: A~E 정규반 활성 학생 명단 (반 순서대로) — G 방문·N 신규 반은 달란트 제외 */
 export async function fetchTalentGroupStudents(): Promise<
   { groupId: string; students: { id: string; name: string }[] }[]
 > {
   if (!isSupabaseConfigured()) return [];
   const rows = await fetchActiveStudentsSafe();
-  const targetIds = ["A", "B", "C", "D", "E", "G"];
+  const targetIds = ["A", "B", "C", "D", "E"];
   return targetIds
     .map((groupId) => ({
       groupId,
@@ -564,6 +572,7 @@ type AttendanceRow = {
   student_id: string;
   week_date: string;
   status: string;
+  group_id?: string | null;
   member_type?: string | null;
 };
 
@@ -575,7 +584,7 @@ export async function fetchAllAttendanceRows(startDate: string, endDate: string)
   const pageQuery = (from: number) =>
     supabase
       .from("attendance_records")
-      .select("student_id, week_date, status, member_type")
+      .select("student_id, week_date, status, group_id, member_type")
       .gte("week_date", startDate)
       .lte("week_date", endDate)
       .order("week_date")
@@ -945,14 +954,17 @@ function buildOfferingSummary(
 /**
  * /report 2탭(명단·헌금) + 엑셀 다운로드용 전체 데이터.
  * - students: 정규 반 A~E 활성 학생만 (통계·비율·명단·반별/학년별 요약·출석률 분모의 기준)
- * - visitorStudents: G(방문)·N(신규) 활성 학생 — 통계·비율에서 제외하고 엑셀 '방문·단기 참고' 시트에만 사용
+ * - visitorStudents: G(방문)·N(신규) 활성 학생 — 통계·비율·달란트에서 제외하고 엑셀 '방문·단기 참고' 시트에만 사용
  * - H(Alumni)는 리포트 통계·명단에서 제외
+ * - 연도별 타임머신: 과거 연도(또는 기준 연도 2026)는 그 해 attendance_records의 학생별 마지막 정규반(A~E)
+ *   group_id를 그 해의 소속 반으로 집계하고, 2027년 이후는 현재 students.group_id를 사용해요.
  */
 export async function fetchReportData(year: number): Promise<ReportData> {
   if (!isSupabaseConfigured()) {
     return {
       year,
       generatedAt: getKstToday(),
+      rosterBasis: usesYearEndRoster(year, getKstYear()) ? "snapshot" : "current",
       talentAvailable: true,
       students: [],
       visitorStudents: [],
@@ -984,9 +996,10 @@ export async function fetchReportData(year: number): Promise<ReportData> {
 
   const groupRows = (groupsRes.data ?? []) as DbGroup[];
   const groupById = new Map(groupRows.map((g) => [g.id, g]));
+  // 반별 담임은 보고 있는 연도(year) 기준 — teachersByYear 기록 우선, 없으면 라이브 groups.teacher
   const groupTeachers: Record<string, string | null> = {};
   groupRows.forEach((g) => {
-    groupTeachers[g.id] = g.teacher ?? null;
+    groupTeachers[g.id] = getTeacherForYear(year, g.id, g.teacher ?? null);
   });
 
   const weeksDesc = Array.from(new Set(records.map((r) => r.week_date))).sort((a, b) =>
@@ -999,19 +1012,47 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     statusMap[r.student_id][r.week_date] = r.status as AttendanceStatus;
   });
 
+  // ── 연도별 타임머신 집계 ─────────────────────────────────────────────
+  // 과거 연도(year < 올해) 또는 기준 연도(2026): 그 해 attendance_records(주일 오름차순)에서
+  // 학생별 '가장 마지막 정규반(A~E) group_id'를 그 해의 소속 반으로 사용.
+  // 2027년 이후(현재~미래): 지금 students.group_id 사용.
+  // (2028년에 2027년을 조회할 때도 year < 올해라 같은 스냅샷 규칙이 자동 적용돼요)
+  const yearEndRoster = usesYearEndRoster(year, getKstYear());
+  const lastRegularGroupByStudent: Record<string, string> = {};
+  if (yearEndRoster) {
+    for (const r of records) {
+      if (r.member_type === "teacher") continue;
+      if (!isRegularGroup(r.group_id)) continue;
+      lastRegularGroupByStudent[r.student_id] = r.group_id as string;
+    }
+  }
+
+  /** 그 해 리포트에 넣을 소속 반 — null이면 이 해 리포트에서 제외 */
+  const resolveYearGroup = (s: ActiveStudentRow): string | null => {
+    if (!yearEndRoster) return s.group_id;
+    const fromRecords = lastRegularGroupByStudent[s.id];
+    if (fromRecords) return fromRecords;
+    // 그 해 출석 기록이 0건인 학생: 현재 정규반(A~E)·활성이면 포함, 단 첫 방문일이 그 해 이후면 제외
+    const firstVisitYear = Number((s.first_visit_date ?? "").slice(0, 4));
+    if (Number.isFinite(firstVisitYear) && firstVisitYear > year) return null;
+    if (isRegularGroup(s.group_id)) return s.group_id;
+    // 방문(G)·신규(N)은 참고 시트용, Alumni(H)는 리포트에서 제외
+    return s.group_id === "H" ? null : s.group_id;
+  };
+
   // 교사 반(TEACHER)은 학생 통계·달란트 대상에서 제외
   const allStudentRows = studentRows.filter((s) => !isTeacherGroup(s.group_id));
+  const reportDbRows = allStudentRows
+    .map((s) => ({ student: s, groupId: resolveYearGroup(s) }))
+    .filter((r): r is { student: ActiveStudentRow; groupId: string } => Boolean(r.groupId));
   // 정규 반 A~E만 통계·비율·명단에 포함 (G 방문·단기·1회, N 신규, H Alumni 제외)
-  const regularDbRows = allStudentRows.filter((s) => isRegularGroup(s.group_id));
-  // 참고용: G(방문)·N(신규) 활성 학생 (H Alumni는 리포트에서 제외)
-  const visitorDbRows = allStudentRows.filter(
-    (s) => !isRegularGroup(s.group_id) && s.group_id !== "H"
-  );
-  const reportDbRows = [...regularDbRows, ...visitorDbRows];
+  const regularDbRows = reportDbRows.filter((r) => isRegularGroup(r.groupId));
+  // 참고용: G(방문)·N(신규) — 통계·비율·달란트·플리마켓 정산에서 제외
+  const visitorDbRows = reportDbRows.filter((r) => isVisitorGroup(r.groupId));
 
-  // 추가 달란트는 출석 달란트(presentCount)와 같은 연도(year) 로그만 사용 — 연도 전환 시 이전 연도 정산이 섞이지 않게
+  // 추가 달란트는 정규반(A~E) 학생 것만 — 출석 달란트(presentCount)와 같은 연도(year) 로그만 사용
   const { logs, available: talentAvailable } = await fetchTalentLogs(
-    reportDbRows.map((s) => s.id),
+    regularDbRows.map((r) => r.student.id),
     year
   );
   const talentByStudent: Record<string, TalentLog[]> = {};
@@ -1020,16 +1061,20 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     talentByStudent[log.studentId].push(log);
   });
 
-  const toReportRow = (s: ActiveStudentRow): ReportStudentRow => {
-    const group = groupById.get(s.group_id);
+  const toReportRow = (s: ActiveStudentRow, effectiveGroupId: string): ReportStudentRow => {
+    const group = groupById.get(effectiveGroupId);
+    // G(방문)·N(신규) 반은 달란트 카운팅에서 제외 (DB 원본은 그대로, 정규반 등록 시 자동 반영)
+    const visitor = isVisitorGroup(effectiveGroupId);
     const stat = computeStudentStat(weeksDesc, statusMap[s.id], s.first_visit_date ?? null);
-    const studentLogs = filterTalentLogsByYear(talentByStudent[s.id] ?? [], year).sort(
-      (a, b) =>
-        b.logDate.localeCompare(a.logDate) ||
-        (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
-    );
-    const extraTalent = sumTalentLogs(studentLogs, year);
-    const attendanceTalent = stat.presentCount;
+    const studentLogs = visitor
+      ? []
+      : filterTalentLogsByYear(talentByStudent[s.id] ?? [], year).sort(
+          (a, b) =>
+            b.logDate.localeCompare(a.logDate) ||
+            (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+        );
+    const extraTalent = visitor ? 0 : sumTalentLogs(studentLogs, year);
+    const attendanceTalent = visitor ? 0 : stat.presentCount;
     // DB students.grade는 2027 기준이므로 보고 있는 연도(year) 기준으로 보정해 표시한다 (DB 원본은 그대로)
     const gl = gradeValueAndLabel(s.grade ?? null, year);
     const history: AttendanceDay[] = stat.history.map((h) => ({
@@ -1041,10 +1086,10 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       id: s.id,
       rawName: s.name,
       displayName: formatStudentDisplayName(s.name),
-      groupId: s.group_id,
-      groupName: group?.name ?? s.group_id,
-      groupShort: groupShortLabel(s.group_id),
-      teacher: group?.teacher ?? null,
+      groupId: effectiveGroupId,
+      groupName: group?.name ?? effectiveGroupId,
+      groupShort: groupShortLabel(effectiveGroupId),
+      teacher: getTeacherForYear(year, effectiveGroupId, group?.teacher ?? null),
       gradeRaw: s.grade ?? null,
       gradeValue: gl.gradeValue,
       gradeNumber: gl.gradeNumber,
@@ -1069,8 +1114,10 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     };
   };
 
-  const students: ReportStudentRow[] = regularDbRows.map(toReportRow);
-  const visitorStudents: ReportStudentRow[] = visitorDbRows.map(toReportRow);
+  const students: ReportStudentRow[] = regularDbRows.map((r) => toReportRow(r.student, r.groupId));
+  const visitorStudents: ReportStudentRow[] = visitorDbRows.map((r) =>
+    toReportRow(r.student, r.groupId)
+  );
 
   const offering = buildOfferingSummary(
     year,
@@ -1104,6 +1151,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
   return {
     year,
     generatedAt: getKstToday(),
+    rosterBasis: yearEndRoster ? "snapshot" : "current",
     talentAvailable,
     students,
     visitorStudents,

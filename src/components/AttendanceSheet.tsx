@@ -720,8 +720,8 @@ export function AttendanceSheet({
         </div>
       </div>
 
-      {/* 달란트 여러 명 일괄 적립 */}
-      {!isTeacherGroup && talentAvailable && talentGroupStudents.length > 0 && (
+      {/* 달란트 여러 명 일괄 적립 — G/N 방문 반은 달란트 제외라 숨김 */}
+      {!isTeacherGroup && !isVisitorGroup(groupId) && talentAvailable && talentGroupStudents.length > 0 && (
         <button
           type="button"
           onClick={() => setShowBulkModal(true)}
@@ -753,9 +753,12 @@ export function AttendanceSheet({
           }
 
           const stat = isTeacherGroup ? null : statFor(student);
-          const totalTalent = stat
-            ? stat.presentCount + sumTalentLogs(yearLogsFor(student.id))
-            : 0;
+          // G(방문)·N(신규) 반은 달란트 카운팅 제외 (정규반 등록 시 first_visit_date 이후 출석이 자동 반영)
+          const visitorTalentExcluded = isVisitorGroup(groupId);
+          const totalTalent =
+            stat && !visitorTalentExcluded
+              ? stat.presentCount + sumTalentLogs(yearLogsFor(student.id))
+              : 0;
           const visitBadge = getVisitBadge(student.visitType, student.visitEndDate, today);
           // 표시용으로만 보고 있는 주일의 연도(year) 기준 학년으로 보정 (DB students.grade 원본은 그대로)
           // 교사 반은 grade 칸을 학년이 아닌 메모로 쓰므로 원문 그대로 보여줘요.
@@ -844,15 +847,20 @@ export function AttendanceSheet({
                           ({stat.presentCount}/{stat.eligibleWeeks})
                         </span>
                       </button>
-                      {talentAvailable && (
-                        <button
-                          type="button"
-                          onClick={() => setSheetStudentId(student.id)}
-                          className="inline-flex items-center gap-1 rounded-full bg-honey-100 px-2.5 py-1 text-[13px] font-semibold text-honey-700 ring-1 ring-honey-300 hover:bg-honey-200"
-                        >
-                          ⭐ {totalTalent}
-                        </button>
-                      )}
+                      {talentAvailable &&
+                        (visitorTalentExcluded ? (
+                          <span className="inline-flex items-center rounded-full bg-gray-50 px-2.5 py-1 text-[13px] font-medium text-gray-500 ring-1 ring-gray-200">
+                            정규반 등록 시 자동 반영
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setSheetStudentId(student.id)}
+                            className="inline-flex items-center gap-1 rounded-full bg-honey-100 px-2.5 py-1 text-[13px] font-semibold text-honey-700 ring-1 ring-honey-300 hover:bg-honey-200"
+                          >
+                            ⭐ {totalTalent}
+                          </button>
+                        ))}
                       {student.firstVisitDate && (
                         <span className="inline-flex items-center rounded-full bg-gray-50 px-2.5 py-1 text-[13px] font-medium text-gray-500 ring-1 ring-gray-200">
                           첫 방문 {student.firstVisitDate}

@@ -14,6 +14,7 @@ import {
   isRegularGroup,
 } from "./groups";
 import { isExcludedFromAverage } from "./visitors";
+import { getTeacherForYear } from "./teachersByYear";
 
 /** /report 명단·헌금 탭과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
 export interface ReportStudentRow {
@@ -101,13 +102,15 @@ export interface ReportData {
   year: number;
   /** 데이터 기준일 (KST 오늘, YYYY-MM-DD) */
   generatedAt: string;
+  /** 반 편성 기준 — "snapshot"(그 해 마지막 출석 group_id) | "current"(현재 students.group_id) */
+  rosterBasis: "snapshot" | "current";
   /** talent_logs 테이블 사용 가능 여부 (없으면 false, 달란트 0으로 표시) */
   talentAvailable: boolean;
   /** 정규 반 A~E 활성 학생만 (통계·비율·명단 기준) */
   students: ReportStudentRow[];
   /** G(방문)·N(신규) 활성 학생 — 통계·비율에서 제외, 엑셀 '방문·단기 참고' 시트용 */
   visitorStudents: ReportStudentRow[];
-  /** 정규 반 담임 이름 (학생이 0명인 반도 카드에 표시하기 위해 groups 테이블에서) */
+  /** 정규 반 담임 이름 — 보고 있는 연도(year) 기준(teachersByYear 우선, 없으면 라이브 groups.teacher) */
   groupTeachers: Record<string, string | null>;
   offering: OfferingSummary;
   /** 해당 연도 출석 기록 주일 (최근 날짜 먼저) */
@@ -145,6 +148,20 @@ export function buildYearOptions(
   if (selectedYear !== undefined && selectedYear !== null) set.add(selectedYear);
   if (includeNextYear) set.add(currentYear + 1);
   return Array.from(set).sort((a, b) => a - b);
+}
+
+/** 타임머신 집계 기준 연도 — 이 해와 그 이전은 '그 해 마지막 출석 group_id' 스냅샷으로 반을 정해요. */
+export const SNAPSHOT_ROSTER_YEAR = 2026;
+
+/**
+ * 연도별 타임머신 집계 여부.
+ * - 과거 연도(year < 올해 KST) 또는 기준 연도(2026): 그 해 attendance_records의
+ *   학생별 마지막 정규반(A~E) group_id를 그 해의 소속 반으로 사용.
+ * - 그 이후(2027 등): 현재 students.group_id 사용.
+ * 2028년에 2027년을 조회할 때도 year < 올해 이므로 같은 스냅샷 규칙이 자동 적용돼요.
+ */
+export function usesYearEndRoster(year: number, currentYear: number): boolean {
+  return year < currentYear || year <= SNAPSHOT_ROSTER_YEAR;
 }
 
 /**
@@ -220,18 +237,24 @@ export interface GroupSummaryRow {
   totalTalent: number;
 }
 
-/** 반별 요약 (A~E 정규 반) — 인원·담임·평균 출석률·달란트 합계 */
+/**
+ * 반별 요약 (A~E 정규 반) — 인원·담임·평균 출석률·달란트 합계.
+ * year를 넘기면 담임은 그 연도의 기록(teachersByYear: 연도 중 변경 "홍길동 → 이영희" 포함)을 먼저 보고,
+ * 등록되지 않은 연도는 라이브 groups.teacher(groupTeachers)로 fallback 해요.
+ */
 export function buildGroupSummary(
   students: ReportStudentRow[],
-  groupTeachers: Record<string, string | null> = {}
+  groupTeachers: Record<string, string | null> = {},
+  year?: number
 ): GroupSummaryRow[] {
   const regular = students.filter((s) => isRegularGroup(s.groupId));
   return REGULAR_GROUP_IDS.map((groupId) => {
     const rows = regular.filter((s) => s.groupId === groupId);
+    const fallback = rows[0]?.teacher ?? groupTeachers[groupId] ?? null;
     return {
       groupId,
       label: groupShortLabel(groupId),
-      teacher: rows[0]?.teacher ?? groupTeachers[groupId] ?? null,
+      teacher: year !== undefined ? getTeacherForYear(year, groupId, fallback) : fallback,
       count: rows.length,
       avgPct: averageRate(filterForAverage(rows).map((r) => r.percentage)),
       totalTalent: rows.reduce((sum, r) => sum + r.totalTalent, 0),

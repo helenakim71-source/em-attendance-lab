@@ -84,8 +84,13 @@ export function RosterReport({ data }: { data: ReportData }) {
 
   const overall = useMemo(() => buildRegularRateOverall(data.students), [data.students]);
   const groupSummary = useMemo(
-    () => buildGroupSummary(data.students, data.groupTeachers),
-    [data.students, data.groupTeachers]
+    () => buildGroupSummary(data.students, data.groupTeachers, data.year),
+    [data.students, data.groupTeachers, data.year]
+  );
+  // 해당 연도 인원이 0명인 반 카드는 자동 숨김 (예: 2027년 B반 0명)
+  const visibleGroupSummary = useMemo(
+    () => groupSummary.filter((g) => g.count > 0),
+    [groupSummary]
   );
   const gradeSummary = useMemo(() => buildGradeSummary(data.students), [data.students]);
 
@@ -191,7 +196,7 @@ export function RosterReport({ data }: { data: ReportData }) {
           avgPct={overall.avgPct}
         />
         {mode === "group"
-          ? groupSummary.map((g) => (
+          ? visibleGroupSummary.map((g) => (
               <SummaryCard
                 key={g.groupId}
                 active={groupId === g.groupId}
@@ -221,6 +226,7 @@ export function RosterReport({ data }: { data: ReportData }) {
         A~E {overall.count}명 기준
         {overall.excludedCount > 0 ? ` (단기·1회 방문 ${overall.excludedCount}명 제외)` : ""} · G
         방문·단기 제외
+        {data.rosterBasis === "snapshot" ? ` · ${data.year}년 마지막 출석 기록 기준 반 편성` : ""}
       </p>
 
       {/* 정렬 */}
@@ -273,15 +279,25 @@ export function RosterReport({ data }: { data: ReportData }) {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {rows.map((r) => (
-              <tr key={r.id}>
+              <tr key={r.id} className="transition-colors active:bg-honey-50">
                 <Td tight>
                   <button
                     type="button"
                     onClick={() => setSheetStudentId(r.id)}
                     title="상세 보기 (메모·연락처)"
-                    className="block w-full truncate text-left text-[14px] font-semibold text-gray-900 underline-offset-2 hover:underline"
+                    className="flex w-full items-center justify-between gap-0.5 rounded-md text-left text-[14px] font-semibold text-gray-900 underline-offset-2 active:bg-honey-100 hover:underline"
                   >
-                    {r.displayName}
+                    <span className="min-w-0 truncate">{r.displayName}</span>
+                    <svg
+                      className="h-3.5 w-3.5 shrink-0 text-gray-300"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth={2.2}
+                      stroke="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                    </svg>
                   </button>
                 </Td>
                 <Td tight>

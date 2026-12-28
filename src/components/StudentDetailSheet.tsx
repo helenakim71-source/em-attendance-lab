@@ -54,10 +54,12 @@ export function StudentDetailSheet({
   const [error, setError] = useState<string | null>(null);
 
   // 출석 달란트(presentCount)는 year년 출석만 세므로 추가 달란트도 year년 로그만 합산해요.
+  // G(방문)·N(신규) 반은 달란트 카운팅에서 제외 — 정규반(A~E)으로 등록하면 첫 방문일 이후 출석이 자동 반영돼요.
+  const isVisitor = isVisitorGroup(groupId);
   const yearLogs = filterTalentLogsByYear(logs, year);
   const pastLogs = logs.filter((log) => !log.logDate.startsWith(`${year}-`));
-  const attendanceTalent = stat.presentCount;
-  const extraTalent = sumTalentLogs(yearLogs);
+  const attendanceTalent = isVisitor ? 0 : stat.presentCount;
+  const extraTalent = isVisitor ? 0 : sumTalentLogs(yearLogs);
   const pastExtraTalent = sumTalentLogs(pastLogs);
   const totalTalent = attendanceTalent + extraTalent;
   const dateYear = date.slice(0, 4);
@@ -215,29 +217,35 @@ export function StudentDetailSheet({
           </div>
         )}
 
-        {/* 요약 3칸 */}
-        <div className="mb-3 grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-gray-200 bg-white p-3.5 text-center">
-            <p className="text-[13px] font-medium text-gray-500">출석</p>
-            <p className="mt-0.5 text-[19px] font-bold text-gray-900">
-              +{attendanceTalent}
-            </p>
+        {/* 요약 3칸 — G/N 방문 학생은 달란트 대신 짧은 회색 안내 */}
+        {isVisitor ? (
+          <div className="mb-3 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-center text-[13px] font-medium text-gray-500">
+            G·N 방문 학생은 달란트에 쌓지 않아요 · 정규반 등록 시 자동 반영
           </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-3.5 text-center">
-            <p className="text-[13px] font-medium text-gray-500">추가</p>
-            <p
-              className={`mt-0.5 text-[19px] font-bold ${
-                extraTalent < 0 ? "text-rose-500" : "text-gray-900"
-              }`}
-            >
-              {formatSignedAmount(extraTalent)}
-            </p>
+        ) : (
+          <div className="mb-3 grid grid-cols-3 gap-2">
+            <div className="rounded-xl border border-gray-200 bg-white p-3.5 text-center">
+              <p className="text-[13px] font-medium text-gray-500">출석</p>
+              <p className="mt-0.5 text-[19px] font-bold text-gray-900">
+                +{attendanceTalent}
+              </p>
+            </div>
+            <div className="rounded-xl border border-gray-200 bg-white p-3.5 text-center">
+              <p className="text-[13px] font-medium text-gray-500">추가</p>
+              <p
+                className={`mt-0.5 text-[19px] font-bold ${
+                  extraTalent < 0 ? "text-rose-500" : "text-gray-900"
+                }`}
+              >
+                {formatSignedAmount(extraTalent)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-butter-200 bg-butter-100 p-3.5 text-center">
+              <p className="text-[13px] font-semibold text-ink-soft">총 달란트</p>
+              <p className="mt-0.5 text-[19px] font-bold text-honey-700">⭐ {totalTalent}</p>
+            </div>
           </div>
-          <div className="rounded-xl border border-butter-200 bg-butter-100 p-3.5 text-center">
-            <p className="text-[13px] font-semibold text-ink-soft">총 달란트</p>
-            <p className="mt-0.5 text-[19px] font-bold text-honey-700">⭐ {totalTalent}</p>
-          </div>
-        </div>
+        )}
 
         {/* 올해 출석 현황 */}
         <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5">
@@ -297,8 +305,12 @@ export function StudentDetailSheet({
           )}
         </div>
 
-        {/* 달란트 주기 */}
-        {talentAvailable ? (
+        {/* 달란트 주기 — G/N 방문 학생은 달란트 영역 대신 회색 안내만 */}
+        {isVisitor ? (
+          <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-center text-[13px] leading-relaxed text-gray-500">
+            정규반(A~E)으로 등록하면 첫 방문일 이후 출석 기록이 자동으로 달란트에 반영돼요.
+          </div>
+        ) : talentAvailable ? (
           <div className="mt-4 space-y-3">
             <div>
               <p className="mb-1.5 text-[13px] font-semibold text-gray-600">
@@ -407,11 +419,12 @@ export function StudentDetailSheet({
           </div>
         )}
 
-        {error && !talentAvailable && (
+        {error && !talentAvailable && !isVisitor && (
           <p className="mt-2 text-[13px] font-medium text-rose-600">{error}</p>
         )}
 
-        {/* 추가 달란트 내역 (해당 연도) */}
+        {/* 추가 달란트 내역 (해당 연도) — G/N 방문 학생은 제외 */}
+        {!isVisitor && (
         <div className="mt-4">
           <p className="mb-1.5 text-[13px] font-semibold text-gray-600">
             추가 달란트 내역 · {year}년 ({yearLogs.length})
@@ -444,6 +457,7 @@ export function StudentDetailSheet({
             </details>
           )}
         </div>
+        )}
       </div>
     </div>
   );

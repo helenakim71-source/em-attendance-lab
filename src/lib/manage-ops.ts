@@ -7,7 +7,7 @@ import {
   koreanGradeLabel,
   koreanGradeLabelForYear,
 } from "./grades";
-import { groupOrderIndex, groupShortLabel } from "./groups";
+import { REGULAR_GROUP_IDS, groupOrderIndex, groupShortLabel } from "./groups";
 import { formatStudentDisplayName } from "./display-name";
 import { fetchAllAttendanceRows, fetchTalentLogs } from "./data";
 import type { AttendanceStatus } from "./types";
@@ -56,7 +56,8 @@ export interface GraduationMovePreview {
 /**
  * [달란트 플리마켓 정산] 미리보기 (읽기 전용 — DB 변경 없음).
  * 현재 연도(기본: KST 올해) 기준 잔여 달란트 = 출석 달란트(그 해 present 횟수) + 추가 달란트(talent_logs 합계).
- * 활성 학생(교사 반 제외) 중 잔액이 0보다 큰 학생만 대상.
+ * 대상은 정규반 A~E 활성 학생 중 잔액이 0보다 큰 학생만 — G(방문)·N(신규) 반은 달란트·정산 대상에서 제외
+ * (정규반으로 이동하면 first_visit_date 이후 출석 기록이 자동으로 달란트에 반영돼요).
  */
 export async function computeMarketSettlementPreview(
   year?: number
@@ -79,7 +80,7 @@ export async function computeMarketSettlementPreview(
       .from("students")
       .select("id, group_id, name, grade, first_visit_date, sort_order")
       .eq("active", true)
-      .neq("group_id", "TEACHER")
+      .in("group_id", [...REGULAR_GROUP_IDS])
       .order("sort_order"),
     fetchAllAttendanceRows(`${targetYear}-01-01`, `${targetYear}-12-31`),
   ]);

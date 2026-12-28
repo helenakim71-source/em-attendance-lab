@@ -356,11 +356,12 @@ export function ManageGroupsForm({
           </span>
         </div>
         <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
-          잔여 달란트가 0보다 큰 활성 학생 모두에게{" "}
+          정규반 A~E 활성 학생 중 잔여 달란트가 0보다 큰 학생에게{" "}
           <b className="font-semibold text-gray-600">
             &ldquo;{settlementPreview.reason}&rdquo;
           </b>{" "}
-          로그를 넣어 잔액을 0으로 맞춰요. 출석·달란트 기록은 삭제하지 않고 그대로 보존돼요.
+          로그를 넣어 잔액을 0으로 맞춰요. 출석·달란트 기록은 삭제하지 않고 그대로 보존돼요. G 방문·N 신규
+          반은 정산 대상에서 빠지고, 정규반으로 등록되면 그때부터 자동 반영돼요.
         </p>
         <button
           type="button"
@@ -475,7 +476,10 @@ export function ManageGroupsForm({
 
                 {settleTargets.length === 0 ? (
                   <p className="mt-3 rounded-xl bg-gray-50 px-3.5 py-4 text-center text-[14px] font-medium text-gray-500 ring-1 ring-gray-200">
-                    정산할 학생이 없어요 — 모든 활성 학생의 잔액이 0이에요.
+                    정산할 학생이 없어요 — 정규반 A~E 학생의 잔액이 0이에요.
+                    <span className="mt-1 block text-[13px] font-normal text-gray-400">
+                      G 방문·N 신규 반은 정산 대상에서 제외돼요.
+                    </span>
                   </p>
                 ) : (
                   <>

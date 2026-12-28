@@ -746,7 +746,7 @@ export async function settleMarketTalent(year?: number): Promise<{
   if (preview.targets.length === 0) {
     return {
       ok: false,
-      error: "정산할 학생이 없어요. 모든 활성 학생의 잔액이 0이에요.",
+      error: "정산할 학생이 없어요. 정규반 A~E 학생의 잔액이 0이에요.",
       preview,
     };
   }

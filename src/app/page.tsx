@@ -62,6 +62,14 @@ export default async function HomePage() {
   const totalTeachers = groups.find((g) => g.id === "TEACHER")?.studentCount ?? 0;
   const regularGroupCount = groups.filter((g) => g.id !== "TEACHER").length;
 
+  // 홈 2열 그리드 순서: 정규 A~E → 방문 G → 신규 N → Alumni H → TEACHER
+  const HOME_GROUP_ORDER = ["A", "B", "C", "D", "E", "G", "N", "H", "TEACHER"];
+  const orderedGroups = [...groups].sort((a, b) => {
+    const ai = HOME_GROUP_ORDER.indexOf(a.id);
+    const bi = HOME_GROUP_ORDER.indexOf(b.id);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+
   const summaryStudentTotal = summaryDetail.regularPresent + summaryDetail.visitorPresent;
   const summaryText = formatAttendanceSummaryText(summaryDetail);
 
@@ -84,7 +92,7 @@ export default async function HomePage() {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4">
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-3">
         {/* 이번 주일 출석 요약 — 1탭 복사 (참관/OB/게스트 칸 제외, 학생/교사 수만) */}
         <section className="mb-3 rounded-2xl border border-butter-200 bg-butter-100 p-4">
           <div className="flex items-start justify-between gap-3">
@@ -114,16 +122,16 @@ export default async function HomePage() {
 
         {/* 새친구 체크리스트 배지 — 누르면 해당 목록 */}
         {configured && (
-          <div className="mb-4">
+          <div className="mb-3">
             <NewFriendBadges summary={newFriends} />
           </div>
         )}
 
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-2.5 flex items-center justify-between">
           <h2 className="text-[16px] font-bold text-gray-900">반 목록</h2>
           <Link
             href="/groups/manage"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-gray-800 shadow-sm transition-all hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98]"
+            className="inline-flex items-center gap-1 rounded-xl border border-gray-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-gray-800 shadow-sm transition-all hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98]"
           >
             <svg
               className="h-4 w-4 text-honey-600"
@@ -155,8 +163,8 @@ export default async function HomePage() {
         </div>
 
         {groups.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {groups.map((group) => (
+          <div className="grid grid-cols-2 gap-2">
+            {orderedGroups.map((group) => (
               <GroupCard
                 key={group.id}
                 group={group}
