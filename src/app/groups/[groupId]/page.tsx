@@ -110,7 +110,7 @@ async function GroupWeekView({
   const talentGroupIds = talentGroupStudents.flatMap((g) => g.students.map((s) => s.id));
   // 연간 출석 통계·달란트는 TEACHER 반을 뺀 학생이 있을 때만 조회해요 (기존 조건 유지)
   const includeCurrentTalent = groupId !== "TEACHER" && students.length > 0;
-  // 현재 반 학생 + 달란트 일괄 모달 대상(A~E · G) 학생 ID를 합집합으로 묶어 달란트 기록을 딱 1번만 조회해요.
+  // 현재 반 학생 + 달란트 일괄 모달 대상(A~E 정규반) 학생 ID를 합집합으로 묶어 달란트 기록을 딱 1번만 조회해요.
   const talentIds = Array.from(
     new Set([...(includeCurrentTalent ? studentIds : []), ...talentGroupIds])
   );
@@ -153,7 +153,7 @@ async function GroupWeekView({
     talentAvailable = talent.available;
   }
 
-  // 달란트 일괄 적립 모달용 (A~E 정규반 · G 방문반 학생 + 기존 달란트 기록)
+  // 달란트 일괄 적립 모달용 (A~E 정규반 학생 + 기존 달란트 기록) — G/N 방문·신규 반은 달란트 제외
   let allTalentLogs: TalentLog[] = [];
   if (talentGroupIds.length > 0) {
     const talentGroupIdSet = new Set(talentGroupIds);

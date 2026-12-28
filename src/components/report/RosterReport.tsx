@@ -346,7 +346,8 @@ export function RosterReport({ data }: { data: ReportData }) {
 
       <p className="px-1.5 text-[13px] leading-relaxed text-gray-500">
         ※ {data.year}년 기준 학년(2027 DB값 보정) · 이름을 누르면 상세 시트(메모·연락처·출석·달란트) ·
-        달란트 = 출석 + 추가 · 정규 반 A~E만 집계(G 방문·단기·1회 제외)
+        달란트 = 출석 + 추가 · 정규 반 A~E만 집계(G 방문·단기·1회 제외) · G·N 방문은 달란트 제외(정규반
+        등록 시 자동 반영)
       </p>
 
       {/* 학생 상세 · 달란트 바텀시트 */}
