@@ -1,6 +1,6 @@
 import { formatStudentDisplayName } from "./display-name";
 import { getGroupStyle } from "./group-styles";
-import { groupOrderIndex, groupShortLabel, isTeacherGroup } from "./groups";
+import { groupOrderIndex, groupShortLabel, isRegularGroup, isTeacherGroup } from "./groups";
 import { getSupabase, isSupabaseConfigured } from "./supabase/client";
 import { getKstToday, getKstYear } from "./dates";
 import { computeStudentStat, filterTalentLogsByYear, sumTalentLogs } from "./attendance";
@@ -567,7 +567,7 @@ type AttendanceRow = {
   member_type?: string | null;
 };
 
-async function fetchAllAttendanceRows(startDate: string, endDate: string): Promise<AttendanceRow[]> {
+export async function fetchAllAttendanceRows(startDate: string, endDate: string): Promise<AttendanceRow[]> {
   const supabase = getSupabase();
   const pageSize = 1000;
   const rows: AttendanceRow[] = [];
@@ -942,7 +942,12 @@ function buildOfferingSummary(
   };
 }
 
-/** /report 3탭(학년별·학생별·헌금) + 엑셀 다운로드용 전체 데이터 */
+/**
+ * /report 2탭(명단·헌금) + 엑셀 다운로드용 전체 데이터.
+ * - students: 정규 반 A~E 활성 학생만 (통계·비율·명단·반별/학년별 요약·출석률 분모의 기준)
+ * - visitorStudents: G(방문)·N(신규) 활성 학생 — 통계·비율에서 제외하고 엑셀 '방문·단기 참고' 시트에만 사용
+ * - H(Alumni)는 리포트 통계·명단에서 제외
+ */
 export async function fetchReportData(year: number): Promise<ReportData> {
   if (!isSupabaseConfigured()) {
     return {
@@ -950,6 +955,8 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       generatedAt: getKstToday(),
       talentAvailable: true,
       students: [],
+      visitorStudents: [],
+      groupTeachers: {},
       offering: emptyOfferingSummary(year),
       weeks: [],
       newFriends: { total: 0, missingContact: [], notInvited: [] },
@@ -977,6 +984,10 @@ export async function fetchReportData(year: number): Promise<ReportData> {
 
   const groupRows = (groupsRes.data ?? []) as DbGroup[];
   const groupById = new Map(groupRows.map((g) => [g.id, g]));
+  const groupTeachers: Record<string, string | null> = {};
+  groupRows.forEach((g) => {
+    groupTeachers[g.id] = g.teacher ?? null;
+  });
 
   const weeksDesc = Array.from(new Set(records.map((r) => r.week_date))).sort((a, b) =>
     b.localeCompare(a)
@@ -989,11 +1000,18 @@ export async function fetchReportData(year: number): Promise<ReportData> {
   });
 
   // 교사 반(TEACHER)은 학생 통계·달란트 대상에서 제외
-  const studentDbRows = studentRows.filter((s) => !isTeacherGroup(s.group_id));
+  const allStudentRows = studentRows.filter((s) => !isTeacherGroup(s.group_id));
+  // 정규 반 A~E만 통계·비율·명단에 포함 (G 방문·단기·1회, N 신규, H Alumni 제외)
+  const regularDbRows = allStudentRows.filter((s) => isRegularGroup(s.group_id));
+  // 참고용: G(방문)·N(신규) 활성 학생 (H Alumni는 리포트에서 제외)
+  const visitorDbRows = allStudentRows.filter(
+    (s) => !isRegularGroup(s.group_id) && s.group_id !== "H"
+  );
+  const reportDbRows = [...regularDbRows, ...visitorDbRows];
 
   // 추가 달란트는 출석 달란트(presentCount)와 같은 연도(year) 로그만 사용 — 연도 전환 시 이전 연도 정산이 섞이지 않게
   const { logs, available: talentAvailable } = await fetchTalentLogs(
-    studentDbRows.map((s) => s.id),
+    reportDbRows.map((s) => s.id),
     year
   );
   const talentByStudent: Record<string, TalentLog[]> = {};
@@ -1002,7 +1020,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     talentByStudent[log.studentId].push(log);
   });
 
-  const students: ReportStudentRow[] = studentDbRows.map((s) => {
+  const toReportRow = (s: ActiveStudentRow): ReportStudentRow => {
     const group = groupById.get(s.group_id);
     const stat = computeStudentStat(weeksDesc, statusMap[s.id], s.first_visit_date ?? null);
     const studentLogs = filterTalentLogsByYear(talentByStudent[s.id] ?? [], year).sort(
@@ -1032,6 +1050,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       gradeNumber: gl.gradeNumber,
       gradeLabel: gl.gradeLabel,
       firstVisitDate: s.first_visit_date ?? null,
+      contactInfo: s.contact_info ?? null,
       visitType: s.visit_type,
       visitEndDate: s.visit_end_date,
       note: s.note,
@@ -1048,7 +1067,10 @@ export async function fetchReportData(year: number): Promise<ReportData> {
       totalTalent: attendanceTalent + extraTalent,
       talentLogs: studentLogs,
     };
-  });
+  };
+
+  const students: ReportStudentRow[] = regularDbRows.map(toReportRow);
+  const visitorStudents: ReportStudentRow[] = visitorDbRows.map(toReportRow);
 
   const offering = buildOfferingSummary(
     year,
@@ -1060,7 +1082,7 @@ export async function fetchReportData(year: number): Promise<ReportData> {
   );
 
   // 새친구(G 방문·N 신규) 체크리스트 — 연락처 없음 / 밴드 미초대
-  const newFriendRows = studentDbRows.filter((s) => s.group_id === "G" || s.group_id === "N");
+  const newFriendRows = allStudentRows.filter((s) => s.group_id === "G" || s.group_id === "N");
   const newFriends: NewFriendSummary = {
     total: newFriendRows.length,
     missingContact: newFriendRows
@@ -1084,6 +1106,8 @@ export async function fetchReportData(year: number): Promise<ReportData> {
     generatedAt: getKstToday(),
     talentAvailable,
     students,
+    visitorStudents,
+    groupTeachers,
     offering,
     weeks: weeksDesc,
     newFriends,

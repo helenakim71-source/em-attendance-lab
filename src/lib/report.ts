@@ -8,7 +8,6 @@ import {
   normalizeGrade,
 } from "./grades";
 import {
-  ACADEMIC_GROUP_IDS,
   REGULAR_GROUP_IDS,
   groupOrderIndex,
   groupShortLabel,
@@ -16,7 +15,7 @@ import {
 } from "./groups";
 import { isExcludedFromAverage } from "./visitors";
 
-/** /report 3탭(학년별·학생별·헌금)과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
+/** /report 명단·헌금 탭과 엑셀 다운로드가 함께 쓰는 학생 1명의 리포트 행 */
 export interface ReportStudentRow {
   id: string;
   /** DB 원본 이름 */
@@ -34,6 +33,8 @@ export interface ReportStudentRow {
   /** 보고 있는 연도 기준 학년 이름: "2학년" / "Kinder" / "미취학" / "10학년 이상" / "" */
   gradeLabel: string;
   firstVisitDate: string | null;
+  /** 연락처 (상세 시트 표시용) */
+  contactInfo: string | null;
   /** 방문 유형 (one_time · short_term · pending · null=정규) */
   visitType: VisitType | null;
   visitEndDate: string | null;
@@ -102,8 +103,12 @@ export interface ReportData {
   generatedAt: string;
   /** talent_logs 테이블 사용 가능 여부 (없으면 false, 달란트 0으로 표시) */
   talentAvailable: boolean;
-  /** 활성 학생 전원 (교사 제외) */
+  /** 정규 반 A~E 활성 학생만 (통계·비율·명단 기준) */
   students: ReportStudentRow[];
+  /** G(방문)·N(신규) 활성 학생 — 통계·비율에서 제외, 엑셀 '방문·단기 참고' 시트용 */
+  visitorStudents: ReportStudentRow[];
+  /** 정규 반 담임 이름 (학생이 0명인 반도 카드에 표시하기 위해 groups 테이블에서) */
+  groupTeachers: Record<string, string | null>;
   offering: OfferingSummary;
   /** 해당 연도 출석 기록 주일 (최근 날짜 먼저) */
   weeks: string[];
@@ -143,13 +148,14 @@ export function buildYearOptions(
 }
 
 /**
- * 학년별 리포트 대상: A~E 정규반 + G 방문반의 보고 연도 기준 1~6학년만.
- * 단, 1회 체험(one_time)·단기 방문(short_term) 학생은 정규 명단·평균 계산에서 자동 제외.
+ * 학년별 리포트 대상: 정규 반 A~E의 보고 연도 기준 1~6학년만.
+ * G반(방문)·H반(Alumni)·N반(신규)은 포함하지 않는다.
+ * 단, 1회 체험(one_time)·단기 방문(short_term) 학생은 명단·평균 계산에서 자동 제외.
  */
 export function isIncludedInAcademicReport(row: ReportStudentRow): boolean {
   const grade = row.gradeNumber;
   return (
-    (ACADEMIC_GROUP_IDS as readonly string[]).includes(row.groupId) &&
+    isRegularGroup(row.groupId) &&
     grade !== null &&
     grade >= 1 &&
     grade <= 6 &&
@@ -189,38 +195,46 @@ export interface GradeSummaryRow {
   totalTalent: number;
 }
 
-/** 학년별 요약 (1~6학년) */
+/** 학년별 요약 (1~6학년 · 정규 반 A~E만) */
 export function buildGradeSummary(students: ReportStudentRow[]): GradeSummaryRow[] {
-  const included = students.filter(isIncludedInAcademicReport);
+  const regular = students.filter((s) => isRegularGroup(s.groupId));
   return [1, 2, 3, 4, 5, 6].map((grade) => {
-    const rows = included.filter((s) => s.gradeNumber === grade);
+    const rows = regular.filter((s) => s.gradeNumber === grade);
     return {
       grade,
       label: `${grade}학년`,
       count: rows.length,
-      avgPct: averageRate(rows.map((r) => r.percentage)),
+      avgPct: averageRate(filterForAverage(rows).map((r) => r.percentage)),
       totalTalent: rows.reduce((sum, r) => sum + r.totalTalent, 0),
     };
   });
 }
 
-export interface RateGroupOption {
+export interface GroupSummaryRow {
   groupId: string;
-  short: string;
+  /** "A반" */
+  label: string;
   teacher: string | null;
   count: number;
+  avgPct: number | null;
+  totalTalent: number;
 }
 
-/** 학생별 탭 반 필터 칩 — 정규 반(A~E)만, 인원수·담임명만 제공하고 반별 출석률 %는 계산하지 않는다 */
-export function buildRateGroupOptions(students: ReportStudentRow[]): RateGroupOption[] {
+/** 반별 요약 (A~E 정규 반) — 인원·담임·평균 출석률·달란트 합계 */
+export function buildGroupSummary(
+  students: ReportStudentRow[],
+  groupTeachers: Record<string, string | null> = {}
+): GroupSummaryRow[] {
   const regular = students.filter((s) => isRegularGroup(s.groupId));
   return REGULAR_GROUP_IDS.map((groupId) => {
     const rows = regular.filter((s) => s.groupId === groupId);
     return {
       groupId,
-      short: groupShortLabel(groupId),
-      teacher: rows[0]?.teacher ?? null,
+      label: groupShortLabel(groupId),
+      teacher: rows[0]?.teacher ?? groupTeachers[groupId] ?? null,
       count: rows.length,
+      avgPct: averageRate(filterForAverage(rows).map((r) => r.percentage)),
+      totalTalent: rows.reduce((sum, r) => sum + r.totalTalent, 0),
     };
   });
 }
@@ -228,45 +242,35 @@ export function buildRateGroupOptions(students: ReportStudentRow[]): RateGroupOp
 export interface RateOverallSummary {
   avgPct: number | null;
   count: number;
+  /** 단기·1회 방문으로 평균에서 빠진 정규반 학생 수 */
+  excludedCount: number;
 }
 
-/** 출석률 전체 평균 — 정규 반(A~E)만 계산 (G·H 등 비정규 반 제외) */
+/** 출석률 전체 평균 — 정규 반(A~E)만 계산 (G·H·N 등 비정규 반 제외) */
 export function buildRegularRateOverall(students: ReportStudentRow[]): RateOverallSummary {
   const regular = students.filter((s) => isRegularGroup(s.groupId));
+  const counted = filterForAverage(regular);
   return {
-    avgPct: averageRate(regular.map((r) => r.percentage)),
-    count: regular.length,
+    avgPct: averageRate(counted.map((r) => r.percentage)),
+    count: counted.length,
+    excludedCount: regular.length - counted.length,
   };
 }
 
-export type RateSortKey = "rateDesc" | "rateAsc" | "name" | "talent";
+export type RateSortKey = "name" | "rateDesc" | "rateAsc" | "talent";
 
 export const RATE_SORT_OPTIONS: { value: RateSortKey; label: string }[] = [
+  { value: "name", label: "이름순" },
   { value: "rateDesc", label: "출석률 높은 순" },
   { value: "rateAsc", label: "출석률 낮은 순" },
-  { value: "name", label: "이름순" },
   { value: "talent", label: "달란트순" },
 ];
 
-/** 학생별 탭: 검색·반 필터·정렬 */
-export function filterAndSortRateRows(
+/** 명단 정렬 — 이름순 · 출석률 높은순 · 출석률 낮은순 · 달란트순 */
+export function sortReportRows(
   students: ReportStudentRow[],
-  options: { groupId?: string | null; query?: string; sort?: RateSortKey }
+  sort: RateSortKey = "name"
 ): ReportStudentRow[] {
-  const groupId = options.groupId && options.groupId !== "ALL" ? options.groupId : null;
-  const query = (options.query ?? "").trim().toLowerCase();
-  const sort = options.sort ?? "rateDesc";
-
-  const filtered = students.filter((s) => {
-    if (groupId && s.groupId !== groupId) return false;
-    if (!query) return true;
-    return (
-      s.displayName.toLowerCase().includes(query) ||
-      s.rawName.toLowerCase().includes(query) ||
-      s.groupShort.toLowerCase().includes(query)
-    );
-  });
-
   const byRateDesc = (a: ReportStudentRow, b: ReportStudentRow) => {
     if (a.percentage === null && b.percentage === null) return 0;
     if (a.percentage === null) return 1;
@@ -274,7 +278,7 @@ export function filterAndSortRateRows(
     return b.percentage - a.percentage;
   };
 
-  const sorted = [...filtered];
+  const sorted = [...students];
   switch (sort) {
     case "rateAsc": {
       sorted.sort((a, b) => {
@@ -286,26 +290,45 @@ export function filterAndSortRateRows(
       });
       break;
     }
-    case "name":
-      sorted.sort(compareName);
-      break;
     case "talent":
       sorted.sort((a, b) => b.totalTalent - a.totalTalent || compareName(a, b));
       break;
     case "rateDesc":
-    default:
       sorted.sort(
         (a, b) =>
           byRateDesc(a, b) || b.presentCount - a.presentCount || compareName(a, b)
       );
       break;
+    case "name":
+    default:
+      sorted.sort(compareName);
+      break;
   }
   return sorted;
 }
 
-/** 출석률 높은 순 정렬 (엑셀 '출석률' 시트용) */
+/**
+ * 리포트 명단 탭: 반 필터(groupId) · 학년 필터(grade) · 정렬.
+ * groupId "ALL"/null = 전체, grade null = 전체.
+ */
+export function filterRosterRows(
+  students: ReportStudentRow[],
+  options: { groupId?: string | null; grade?: number | null; sort?: RateSortKey } = {}
+): ReportStudentRow[] {
+  const groupId =
+    options.groupId && options.groupId !== "ALL" ? options.groupId : null;
+  const grade = typeof options.grade === "number" ? options.grade : null;
+  const filtered = students.filter((s) => {
+    if (groupId && s.groupId !== groupId) return false;
+    if (grade !== null && s.gradeNumber !== grade) return false;
+    return true;
+  });
+  return sortReportRows(filtered, options.sort ?? "name");
+}
+
+/** 출석률 높은 순 정렬 (엑셀 '학생별 출석률' 시트용) */
 export function sortByRateDesc(students: ReportStudentRow[]): ReportStudentRow[] {
-  return filterAndSortRateRows(students, { sort: "rateDesc" });
+  return sortReportRows(students, "rateDesc");
 }
 
 export function gradeValueAndLabel(

@@ -170,6 +170,17 @@ export function StudentDetailSheet({
                 <span className="text-gray-500">메모</span> {student.note}
               </p>
             )}
+            {student.contactInfo && (
+              <p className="mt-1 text-[13px] text-gray-600">
+                <span className="text-gray-500">연락처</span>{" "}
+                <a
+                  href={`tel:${student.contactInfo.replace(/\D/g, "")}`}
+                  className="font-medium text-gray-800 underline underline-offset-2"
+                >
+                  {student.contactInfo}
+                </a>
+              </p>
+            )}
             <p className="mt-1 text-[14px] text-gray-500">
               {[gradeText || null, student.firstVisitDate ? `첫 방문 ${student.firstVisitDate}` : null]
                 .filter(Boolean)

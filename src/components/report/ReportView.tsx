@@ -5,13 +5,11 @@ import type { ReportData } from "@/lib/report";
 import { YearSwitcher } from "@/components/YearSwitcher";
 import { NewFriendBadges } from "@/components/NewFriendBadges";
 import { Spinner } from "@/components/Spinner";
-import { GradeReport } from "./GradeReport";
-import { StudentRateReport } from "./StudentRateReport";
+import { RosterReport } from "./RosterReport";
 import { OfferingReportView } from "./OfferingReportView";
 
 const TABS = [
-  { key: "grade", label: "학년별" },
-  { key: "students", label: "학생별" },
+  { key: "roster", label: "명단" },
   { key: "offering", label: "헌금" },
 ] as const;
 
@@ -24,7 +22,7 @@ export function ReportView({
   data: ReportData;
   years: number[];
 }) {
-  const [tab, setTab] = useState<TabKey>("grade");
+  const [tab, setTab] = useState<TabKey>("roster");
   const [busy, setBusy] = useState(false);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
 
@@ -94,8 +92,8 @@ export function ReportView({
         )}
       </div>
 
-      {/* 3개 탭 */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-gray-100 p-1.5">
+      {/* 2개 탭: 명단 · 헌금 */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-gray-100 p-1.5">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -119,8 +117,7 @@ export function ReportView({
         </p>
       )}
 
-      {tab === "grade" && <GradeReport data={data} />}
-      {tab === "students" && <StudentRateReport data={data} />}
+      {tab === "roster" && <RosterReport key={data.year} data={data} />}
       {tab === "offering" && <OfferingReportView data={data} />}
     </div>
   );

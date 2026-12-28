@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { isMissingColumnError, isMissingTableError, isVisitorColumnError } from "@/lib/data";
 import { nextGradeValue } from "@/lib/grades";
+import {
+  computeGraduationMovePreview,
+  computeMarketSettlementPreview,
+  type MarketSettlementPreview,
+} from "@/lib/manage-ops";
 import { toVisitType, normalizeDateValue } from "@/lib/visitors";
 import type { AttendanceStatus, SundayDuty, TalentLog, VisitType } from "@/lib/types";
 
@@ -713,4 +718,114 @@ export async function upgradeAllGrades(): Promise<{
   revalidatePath("/groups/[groupId]", "page");
   revalidatePath("/");
   return { ok: true, updatedCount: toUpdate.length, skipped };
+}
+
+/** 달란트 플리마켓 정산 미리보기 (읽기 전용 — DB 변경 없음) */
+export async function getMarketSettlementPreview(
+  year?: number
+): Promise<MarketSettlementPreview> {
+  return computeMarketSettlementPreview(year);
+}
+
+/**
+ * [달란트 플리마켓 정산] 실행 — 잔액 > 0인 활성 학생 각각에게
+ * reason: "YYYY-MM-DD 플리마켓 전액 사용(정산)", amount: -잔액, log_date: 오늘(KST) 로그를 일괄 insert.
+ * 기존 출석·talent_logs 기록은 삭제하지 않고 그대로 보존해요.
+ */
+export async function settleMarketTalent(year?: number): Promise<{
+  ok: boolean;
+  error?: string;
+  count?: number;
+  totalTalent?: number;
+  logDate?: string;
+  reason?: string;
+  preview?: MarketSettlementPreview;
+}> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  const preview = await computeMarketSettlementPreview(year);
+  if (preview.targets.length === 0) {
+    return {
+      ok: false,
+      error: "정산할 학생이 없어요. 모든 활성 학생의 잔액이 0이에요.",
+      preview,
+    };
+  }
+  const supabase = getSupabase();
+  const rows = preview.targets.map((t) => ({
+    student_id: t.id,
+    log_date: preview.logDate,
+    amount: -t.balance,
+    reason: preview.reason,
+  }));
+  const { error } = await supabase.from("talent_logs").insert(rows);
+  if (error) {
+    if (isMissingTableError(error, "talent_logs")) {
+      return {
+        ok: false,
+        error: "달란트 기록장이 아직 준비되지 않았어요. Supabase에 talent_logs 테이블을 만들어 주세요.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+  revalidatePath("/groups/manage");
+  revalidatePath("/report");
+  revalidatePath("/offering");
+  return {
+    ok: true,
+    count: rows.length,
+    totalTalent: preview.totalTalent,
+    logDate: preview.logDate,
+    reason: preview.reason,
+  };
+}
+
+/**
+ * [7학년 이상 → 졸업반(H) 일괄 이동] 실행.
+ * 정규 반 A~E 활성 학생 중 2027학년도 기준 grade >= 7인 학생의 group_id만 "H"로 옮겨요.
+ * 과거 출석·달란트 기록은 그대로 보존돼요.
+ */
+export async function moveGraduatesToAlumni(): Promise<{
+  ok: boolean;
+  error?: string;
+  moved?: { id: string; name: string; fromGroup: string; gradeLabel: string }[];
+}> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured" };
+  const preview = await computeGraduationMovePreview();
+  if (preview.candidates.length === 0) {
+    return { ok: false, error: "현재 졸업 이동 대상자 없음" };
+  }
+  const supabase = getSupabase();
+  const { data: hRows, error: hError } = await supabase
+    .from("students")
+    .select("sort_order")
+    .eq("group_id", "H")
+    .eq("active", true)
+    .order("sort_order", { ascending: false })
+    .limit(1);
+  if (hError) return { ok: false, error: hError.message };
+  let nextOrder = (hRows?.[0] as { sort_order?: number } | undefined)?.sort_order ?? 0;
+
+  for (const c of preview.candidates) {
+    nextOrder += 1;
+    const { error } = await supabase
+      .from("students")
+      .update({ group_id: "H", sort_order: nextOrder })
+      .eq("id", c.id);
+    if (error) return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/groups/manage");
+  revalidatePath("/groups/[groupId]", "page");
+  revalidatePath("/");
+  revalidatePath("/report");
+  revalidatePath("/offering");
+  return {
+    ok: true,
+    moved: preview.candidates.map((c) => ({
+      id: c.id,
+      name: c.name,
+      fromGroup: c.groupLabel,
+      gradeLabel: c.gradeLabel,
+    })),
+  };
 }

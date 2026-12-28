@@ -30,7 +30,7 @@ export default async function ReportPage({
 
   return (
     <div className="flex min-h-full flex-col bg-[#FDFCF9]">
-      <AppHeader title="리포트" subtitle="학년별 · 학생별 · 헌금" />
+      <AppHeader title="리포트" subtitle="명단 · 헌금" />
       {!configured && <SetupBanner />}
       {/* 연도 칩을 바꾸면 먼저 스켈레톤을 보여 주고 새 연도 데이터를 스트리밍해요. */}
       <Suspense
