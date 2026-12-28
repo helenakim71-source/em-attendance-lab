@@ -101,7 +101,7 @@ function buildGroupSummarySheet(data: ReportData): XLSX.WorkSheet {
       { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
       { s: { r: 3, c: 0 }, e: { r: 3, c: 5 } },
-      { s: { r: 8, c: 0 }, e: { r: 8, c: 5 } },
+      { s: { r: 12, c: 0 }, e: { r: 12, c: 5 } },
     ],
     true
   );
