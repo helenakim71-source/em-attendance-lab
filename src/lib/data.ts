@@ -326,14 +326,11 @@ export async function fetchNotices(): Promise<Notice[]> {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = getSupabase();
-  // 서버 UTC 기준 new Date().getFullYear()는 1/1 00~09시 KST에 작년이 돼서 KST 연도를 써요
-  const thisYear = getKstYear();
-  const startDate = `${thisYear}-01-01`;
-
+  // 연도 제한 없이 모든 공지·행사(2026·2027 이후 포함)를 가져와요.
+  // (예전에는 KST 올해 1/1 이후만 걸러서 다음 해 일정이 /notice 달력에 안 보였어요)
   const { data, error } = await supabase
     .from("notices")
     .select("*")
-    .gte("date", startDate)
     .order("date", { ascending: false });
 
   if (error) throw error;
