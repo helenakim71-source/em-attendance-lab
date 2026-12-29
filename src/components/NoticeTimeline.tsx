@@ -5,33 +5,33 @@ import { addNotice, updateNotice, deleteNotice } from "@/app/actions";
 import { formatDate } from "@/lib/dates";
 import type { Notice } from "@/lib/types";
 
-const TYPE_STYLES: Record<Notice["type"], { badge: string; dot: string; label: string }> = {
+export const TYPE_STYLES: Record<Notice["type"], { badge: string; dot: string; label: string }> = {
   event: { badge: "bg-honey-100 text-honey-700 ring-1 ring-honey-300", dot: "bg-honey-500", label: "행사" },
   announcement: { badge: "bg-[#F1F5F9] text-[#2C4A6E] ring-1 ring-[#D8E2EC]", dot: "bg-[#8FA8C2]", label: "공지" },
   holiday: { badge: "bg-[#F7F6F2] text-[#545149] ring-1 ring-[#E4E1D8]", dot: "bg-[#C9C4B8]", label: "휴강" },
 };
 
-const TYPE_OPTIONS: { value: Notice["type"]; label: string }[] = [
+export const TYPE_OPTIONS: { value: Notice["type"]; label: string }[] = [
   { value: "event", label: "행사" },
   { value: "announcement", label: "공지" },
   { value: "holiday", label: "휴강" },
 ];
 
-type FormState = { date: string; title: string; description: string; type: Notice["type"] };
-const EMPTY_FORM: FormState = { date: "", title: "", description: "", type: "event" };
+export type NoticeFormState = { date: string; title: string; description: string; type: Notice["type"] };
+const EMPTY_FORM: NoticeFormState = { date: "", title: "", description: "", type: "event" };
 
-function NoticeForm({
+export function NoticeForm({
   initial,
   onCancel,
   onSubmit,
   isPending,
 }: {
-  initial: FormState;
+  initial: NoticeFormState;
   onCancel: () => void;
-  onSubmit: (form: FormState) => void;
+  onSubmit: (form: NoticeFormState) => void;
   isPending: boolean;
 }) {
-  const [form, setForm] = useState<FormState>(initial);
+  const [form, setForm] = useState<NoticeFormState>(initial);
   return (
     <div className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4">
       <input
@@ -84,7 +84,7 @@ function NoticeForm({
   );
 }
 
-function NoticeItem({
+export function NoticeItem({
   notice,
   onEdit,
   onDelete,
@@ -132,14 +132,14 @@ export function NoticeTimeline({ notices }: { notices: Notice[] }) {
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );
 
-  function handleAdd(form: FormState) {
+  function handleAdd(form: NoticeFormState) {
     startTransition(async () => {
       await addNotice(form.date, form.title.trim(), form.type, form.description.trim() || undefined);
       setShowAddForm(false);
     });
   }
 
-  function handleUpdate(id: string, form: FormState) {
+  function handleUpdate(id: string, form: NoticeFormState) {
     startTransition(async () => {
       await updateNotice(id, form.date, form.title.trim(), form.type, form.description.trim() || undefined);
       setEditingId(null);
